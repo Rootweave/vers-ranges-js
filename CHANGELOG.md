@@ -2,6 +2,9 @@
 
 ## 0.2.0
 
+- `rpm` version ordering (rpmvercmp with `~` and `^`), identical to univers on
+  random versions; OSV entries of Red Hat, Rocky Linux, AlmaLinux, SUSE,
+  openSUSE, Mageia, Azure Linux and openEuler map to it.
 - `deb` version ordering (Debian, Ubuntu), identical to dpkg on random
   versions; OSV `Debian` and `Ubuntu` entries map to it.
 - `fromOsv(affected)` converts an OSV `affected` entry (SEMVER and ECOSYSTEM

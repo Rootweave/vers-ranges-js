@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
-  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'deb', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi'])
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'deb', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
   assert.equal(getScheme('nope'), undefined)
   assert.equal(getScheme('npm').name, 'npm')
 })
@@ -349,3 +349,16 @@ test('deb: dpkg ordering and validation', () => {
   assert.equal(fromOsv({ package: { ecosystem: 'Ubuntu:22.04:LTS' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '7.81.0-1ubuntu1.15' }] }] }).toString(), 'vers:deb/<7.81.0-1ubuntu1.15')
   assert.equal(fromOsv({ package: { ecosystem: 'Debian:12' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1:2.39.2-1.1' }] }] }).toString(), 'vers:deb/<1:2.39.2-1.1')
 })
+
+test('rpm: rpmvercmp ordering and validation', () => {
+  const ordered = ['1.0~rc1', '1.0', '1.0^git1', '1.0a', '1.0.1', '1.0.2', '1.1', '1:0.1']
+  for (let i = 0; i + 1 < ordered.length; i++) assert.equal(compareVersions('rpm', ordered[i], ordered[i + 1]), -1, `${ordered[i]} ${ordered[i + 1]}`)
+  assert.equal(compareVersions('rpm', '1.0', '1.0-1'), -1)
+  assert.equal(compareVersions('rpm', '1.0_1', '1.0.1'), 0)
+  assert.equal(compareVersions('rpm', '0:1.0-1.el9', '1.0-1.el9'), 0)
+  assert.equal(compareVersions('rpm', '1.0-1.el9_2', '1.0-1.el9'), 1)
+  for (const v of ['', '1.0-1-2', '1.0-', 'a:1.0', '1.0 1', '1.0%7B']) assert.equal(isValid(`vers:rpm/${v}`), false, v)
+  assert.equal(fromOsv({ package: { ecosystem: 'Red Hat:enterprise_linux:9::appstream' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1:3.0.7-24.el9' }] }] }).toString(), 'vers:rpm/<1:3.0.7-24.el9')
+})
+
+test('rpm: leading zeros', () => assert.equal(compareVersions('rpm', '1.01.2', '1.1.2'), 0))

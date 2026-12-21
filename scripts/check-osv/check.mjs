@@ -35,7 +35,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
   const entries = []
   for (const vuln of vulns) for (const a of vuln.affected ?? []) {
     const eco = a.package?.ecosystem ?? ''
-    if (!file.startsWith(eco.replace(/[:/]/g, '_') + '_')) continue
+    if (!file.startsWith(eco.split(':')[0].replace(/[:/]/g, '_') + '_')) continue
     if (!file.endsWith('_' + a.package.name.replace(/[:/]/g, '_') + '.json')) continue
     entries.push({ id: vuln.id, a, type: types[eco.split(':')[0]] })
   }

@@ -11,7 +11,15 @@ export const OSV_ECOSYSTEMS: Readonly<Record<string, string>> = Object.freeze({
   ConanCenter: 'conan',
   Alpine: 'apk',
   Debian: 'deb',
-  Ubuntu: 'deb'
+  Ubuntu: 'deb',
+  'Red Hat': 'rpm',
+  'Rocky Linux': 'rpm',
+  AlmaLinux: 'rpm',
+  SUSE: 'rpm',
+  openSUSE: 'rpm',
+  Mageia: 'rpm',
+  'Azure Linux': 'rpm',
+  openEuler: 'rpm'
 })
 
 /** The parts of an OSV `affected` entry that are used. */

@@ -19,6 +19,7 @@ import { OSV_ECOSYSTEMS, type OsvAffected, osvIntervals, osvType } from './osv.j
 import { nuget } from './schemes/nuget.js'
 import { openssl } from './schemes/openssl.js'
 import { pypi } from './schemes/pypi.js'
+import { rpm } from './schemes/rpm.js'
 import type { VersionScheme } from './schemes/scheme.js'
 import { npm } from './schemes/semver.js'
 import { datetime, intdot, lexicographic } from './schemes/simple.js'
@@ -37,7 +38,7 @@ export interface Constraint {
 }
 
 const SCHEMES = new Map<string, VersionScheme>()
-for (const scheme of [npm, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, intdot, lexicographic, datetime]) {
+for (const scheme of [npm, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, intdot, lexicographic, datetime]) {
   SCHEMES.set(scheme.name, Object.freeze(scheme))
 }
 

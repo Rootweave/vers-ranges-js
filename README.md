@@ -3,7 +3,8 @@
 [VERS](https://www.packageurl.org/docs/vers/introduction) version range
 specifiers for JavaScript and TypeScript: parse, validate, normalize and
 test whether a version is inside a range, with the version ordering of npm,
-PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), Alpine (apk),
+PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), RPM-based
+distributions (rpm), Alpine (apk),
 Gentoo, Arch Linux (alpm),
 and the generic intdot, lexicographic and datetime types; and conversion of
 npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) and OSV vulnerability ranges to
@@ -32,9 +33,10 @@ orderings and the containment algorithm of the specification.
   canonical VERS with overlapping alternatives merged.
 - OSV `affected` entries (introduced/fixed/last_affected/limit events and
   versions lists) convert following the OSV schema's evaluation algorithm;
-  checked against a literal implementation of that algorithm on about 4,900
-  real OSV entries of npm, PyPI, Maven, NuGet, Alpine, Debian and Ubuntu
-  packages (2.4 million checks, no differences) and on random entries.
+  checked against a literal implementation of that algorithm on about 5,500
+  real OSV entries of npm, PyPI, Maven, NuGet, Alpine, Debian, Ubuntu, Red Hat,
+  Rocky, AlmaLinux, openSUSE and Mageia packages (2.5 million checks, no
+  differences) and on random entries.
 - Strict parsing as the specification requires (sorted, unique, valid
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
@@ -133,6 +135,7 @@ Only the types listed below are supported; a VERS of any other type throws
 | `openssl` | legacy `1.0.2f`-style versions (with `-alpha`/`-beta` pre-releases) before SemVer from 3.0.0 | suite |
 | `apk`, `gentoo` | pkgcore's Gentoo comparison (`1.2.3a_rc1-r2`); apk also rejects a leading zero in the first number | suite |
 | `deb` | Debian and Ubuntu `[epoch:]upstream[-revision]`, as dpkg compares them (`~` first); validation as `dpkg --validate-version` | dpkg (`scripts/differential-deb`, thousands of random versions and pairs) |
+| `rpm` | `[epoch:]version[-release]` as rpm's rpmvercmp compares them (`~` before, `^` after the end); a missing release sorts before any release, as in univers | univers (20,000 random pairs, 3 seeds) |
 | `alpm` | Arch Linux `[epoch:]version[-release]` (rpmvercmp-style runs) | suite |
 | `intdot` | dot-separated integers, missing parts are 0, any suffix ignored | suite |
 | `lexicographic` | UTF-8 bytes | suite |
@@ -247,6 +250,7 @@ below every interval, nothing but skipped GIT ranges) throws `VersError`.
 | `ConanCenter` | `conan` |
 | `Alpine:v<release>` | `apk` |
 | `Debian`, `Debian:<release>`, `Ubuntu:<release>...` | `deb` |
+| `Red Hat:...`, `Rocky Linux`, `AlmaLinux`, `SUSE`, `openSUSE`, `Mageia`, `Azure Linux`, `openEuler` (with any `:<release>`) | `rpm` |
 
 For other ecosystems, pass a supported type: `fromOsv(affected, { type: 'npm' })`
 (for the SEMVER ranges of any ecosystem, `type: 'npm'` gives SemVer
