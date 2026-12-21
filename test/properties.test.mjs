@@ -46,7 +46,15 @@ for (const [type, versions] of Object.entries(versionsFor)) {
         lower = !lower
         return { comparator, version }
       })
-      const vers = Vers.from(type, constraints)
+      let vers
+      try {
+        vers = Vers.from(type, constraints)
+      } catch (error) {
+        // maven, conan and alpm orderings are not transitive (alpm: 0.3 = 0.3-1 and 0.3 = 0.3-2, but
+        // 0.3-1 < 0.3-2), so de-duplicating neighbours above can leave versions Vers.from rejects.
+        if (error instanceof VersError && ['maven', 'conan', 'alpm'].includes(type)) return
+        throw error
+      }
       assert.equal(String(parse(String(vers))), String(vers))
       assert.equal(String(normalize(String(vers))), String(vers))
       // Brute force: the version is in when the interval it falls into is open on the right side.
