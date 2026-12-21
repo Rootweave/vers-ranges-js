@@ -7,9 +7,9 @@
 // Exits non-zero on a difference. "listedNotInRanges" counts versions of the versions list outside the
 // SEMVER/ECOSYSTEM ranges (usually covered by GIT ranges); they are affected either way.
 import { readFileSync, readdirSync } from 'node:fs'
-import { fromOsv, compareVersions, VersError, contains } from '../../dist/index.js'
+import { fromOsv, compareVersions, VersError, contains, osvEcosystems } from '../../dist/index.js'
 const dir = process.argv[2]
-const types = { npm: 'npm', PyPI: 'pypi', Maven: 'maven', NuGet: 'nuget', Alpine: 'apk', ConanCenter: 'conan' }
+const types = osvEcosystems()
 // The OSV schema's pseudo-code, literally.
 function reference (affected, type, v) {
   if ((affected.versions ?? []).some((x) => { try { return compareVersions(type, x, v) === 0 } catch { return false } })) return true

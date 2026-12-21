@@ -32,9 +32,9 @@ orderings and the containment algorithm of the specification.
   canonical VERS with overlapping alternatives merged.
 - OSV `affected` entries (introduced/fixed/last_affected/limit events and
   versions lists) convert following the OSV schema's evaluation algorithm;
-  checked against a literal implementation of that algorithm on about 1,400
-  real OSV entries of npm, PyPI, Maven, NuGet and Alpine packages (450,000
-  checks, no differences) and on random entries.
+  checked against a literal implementation of that algorithm on about 4,900
+  real OSV entries of npm, PyPI, Maven, NuGet, Alpine, Debian and Ubuntu
+  packages (2.4 million checks, no differences) and on random entries.
 - Strict parsing as the specification requires (sorted, unique, valid
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
