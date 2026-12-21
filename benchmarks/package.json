@@ -1,0 +1,8 @@
+{
+  "name": "compare-vers-js",
+  "private": true,
+  "description": "Scores JS VERS libraries on ../test/spec. Not part of the published package.",
+  "type": "module",
+  "scripts": { "compare": "node compare.mjs" },
+  "dependencies": { "@windlass/vers-js": "0.1.3" }
+}

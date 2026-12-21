@@ -1,0 +1,112 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { Vers, VersError, compareVersions, contains, getScheme, isValid, normalize, parse, supportedTypes } from '../dist/index.js'
+
+test('supported types', () => {
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi'])
+  assert.equal(getScheme('nope'), undefined)
+  assert.equal(getScheme('npm').name, 'npm')
+})
+
+test('parse and toString', () => {
+  const v = parse('vers:npm/>=1.0.0|<2.0.0|!=2.5.0|>=3.0.0')
+  assert.equal(v.type, 'npm')
+  assert.deepEqual(v.toJSON(), { type: 'npm', constraints: [['>=', '1.0.0'], ['<', '2.0.0'], ['!=', '2.5.0'], ['>=', '3.0.0']] })
+  assert.equal(String(v), 'vers:npm/>=1.0.0|<2.0.0|!=2.5.0|>=3.0.0')
+  assert.equal(String(parse('vers:npm/*')), 'vers:npm/*')
+  assert.deepEqual(parse('vers:npm/*').toJSON(), { type: 'npm', constraints: [['*', '']] })
+  assert.ok(Object.isFrozen(v) && Object.isFrozen(v.constraints) && Object.isFrozen(v.constraints[0]))
+})
+
+test('strict parsing rejects', () => {
+  const cases = [
+    '', 'vers', 'vers:', 'vers:npm', 'vers:npm/', 'VERS:npm/1.0.0', 'pkg:npm/1.0.0', 'vers:NPM/1.0.0', 'vers:1npm/1.0.0',
+    'vers:npm/|1.0.0', 'vers:npm/1.0.0|', 'vers:npm/1.0.0||2.0.0', 'vers:npm/=1.0.0', 'vers:npm/==1.0.0', 'vers:npm/>=',
+    'vers:npm/*|1.0.0', 'vers:npm/1.0.0|*', 'vers:npm/2.0.0|1.0.0', 'vers:npm/1.0.0|1.0.0', 'vers:npm/>=1.0.0|>=2.0.0',
+    'vers:npm/<1.0.0|<2.0.0', 'vers:npm/1.0.0|<2.0.0', 'vers:npm/1.0.0 ', 'vers:npm/1.0.0\t', 'vers:npm/1.0.0%2',
+    'vers:npm/1.0.0%3a', 'vers:npm/1.0.0%41', 'vers:npm/not-semver', 'vers:unknown/1.0', 'vers:npm/1.0.0ä',
+    'vers:pypi/1.0|1.0.0', 'vers:npm/1.0.0+a|1.0.0+b'
+  ]
+  for (const text of cases) {
+    assert.throws(() => parse(text), VersError, text)
+    assert.equal(isValid(text), false, text)
+  }
+  assert.throws(() => parse(null), TypeError)
+})
+
+test('normalize applies the recommended remediations', () => {
+  assert.equal(String(normalize('vers:npm/>=3.0.0|<2.0.0|>=1.0.0')), 'vers:npm/>=1.0.0|<2.0.0|>=3.0.0')
+  assert.equal(String(normalize('vers:lexicographic/a b')), 'vers:lexicographic/a%20b')
+  assert.equal(String(normalize('vers:lexicographic/a%3ab')), 'vers:lexicographic/a:b')
+  assert.equal(String(parse('vers:npm/2.0.0|1.0.0', { strict: false })), 'vers:npm/1.0.0|2.0.0')
+  for (const text of ['vers:npm/1.0.0\t', 'vers:npm/1.0.0|1.0.0', 'vers:npm/>=1.0.0|>=2.0.0', 'vers:npm/1.0.0%2']) {
+    assert.throws(() => normalize(text), VersError, text)
+  }
+})
+
+test('percent-encoding', () => {
+  const v = Vers.from('lexicographic', [{ comparator: '=', version: 'a<b>c=d!e*f|g%h i' }])
+  assert.equal(String(v), 'vers:lexicographic/a%3Cb%3Ec%3Dd%21e%2Af%7Cg%25h%20i')
+  assert.equal(parse(String(v)).constraints[0].version, 'a<b>c=d!e*f|g%h i')
+})
+
+test('Vers.from', () => {
+  assert.equal(String(Vers.from('pypi', [{ comparator: '<', version: '2.0' }, { comparator: '>=', version: '1.0' }])), 'vers:pypi/>=1.0|<2.0')
+  assert.throws(() => Vers.from('pypi', []), VersError)
+  assert.throws(() => Vers.from('pypi', [{ comparator: '~', version: '1' }]), VersError)
+  assert.throws(() => Vers.from('pypi', [{ comparator: '*', version: '1' }]), VersError)
+  assert.throws(() => Vers.from('pypi', [{ comparator: '*', version: '' }, { comparator: '=', version: '1' }]), VersError)
+  assert.throws(() => Vers.from('pypi', [{ comparator: '=', version: '' }]), VersError)
+  assert.throws(() => Vers.from('pypi', [null]), TypeError)
+  assert.throws(() => Vers.from('Pypi', [{ comparator: '=', version: '1' }]), VersError)
+})
+
+test('containment', () => {
+  const cases = [
+    ['vers:npm/*', '9.9.9', true],
+    ['vers:pypi/<2.0', '1.0', true],
+    ['vers:pypi/<2.0', '2.0', false],
+    ['vers:pypi/<=2.0', '2.0', true],
+    ['vers:pypi/>2.0', '2.0', false],
+    ['vers:pypi/>2.0', '2.1', true],
+    ['vers:pypi/>=1.0|<2.0', '1.5', true],
+    ['vers:pypi/>=1.0|<2.0', '2.5', false],
+    ['vers:pypi/<1.0|>=2.0', '1.5', false],
+    ['vers:pypi/<1.0|>=2.0', '0.5', true],
+    ['vers:pypi/<1.0|>=2.0', '2.5', true],
+    ['vers:pypi/1.0|1.5', '1.5', true],
+    ['vers:pypi/1.0|1.5', '1.2', false],
+    ['vers:pypi/!=1.5', '1.5', false],
+    ['vers:pypi/!=1.5', '1.2', true],
+    ['vers:pypi/!=1.0|!=1.5', '1.2', true],
+    ['vers:pypi/1.0|!=1.5', '1.2', false],
+    ['vers:pypi/>=1.0|!=1.2|<2.0', '1.2', false],
+    ['vers:pypi/>=1.0|!=1.2|<2.0', '1.3', true],
+    ['vers:pypi/>=1.0|<2.0', '1.0.0', true]
+  ]
+  for (const [vers, version, expected] of cases) assert.equal(contains(vers, version), expected, `${vers} ${version}`)
+  assert.equal(parse('vers:pypi/>=1.0').contains('1.1'), true)
+  assert.throws(() => contains('vers:pypi/>=1.0', 'not a version'), VersError)
+  assert.throws(() => contains('vers:pypi/>=1.0', 1), TypeError)
+})
+
+test('compareVersions', () => {
+  assert.equal(compareVersions('pypi', '1.0', '1.0.0'), 0)
+  assert.equal(compareVersions('pypi', '1.0a1', '1.0'), -1)
+  assert.equal(compareVersions('npm', '1.0.0-rc.1', '1.0.0'), -1)
+  assert.equal(compareVersions('maven', '1.0-SNAPSHOT', '1.0'), -1)
+  assert.throws(() => compareVersions('nope', '1', '2'), VersError)
+  assert.throws(() => compareVersions('npm', '1.0', '1.0.0'), VersError)
+})
+
+test('invalid versions per type', () => {
+  const cases = [
+    ['nuget', 'x'], ['nuget', '1.0.0-'], ['openssl', '2.0.0'], ['openssl', '1.0.2a.1'], ['openssl', 'x'],
+    ['datetime', '2024-02-30T00:00:00Z'], ['datetime', '2024-01-01T24:00:00Z'], ['datetime', '2024-01-01'],
+    ['gentoo', '1.0-foo'], ['apk', '01.2'], ['pypi', '1.0.x'], ['npm', '01.0.0'], ['intdot', 'x1'],
+    ['lexicographic', ''], ['maven', ' '], ['alpm', ''], ['conan', '']
+  ]
+  for (const [type, version] of cases) assert.throws(() => compareVersions(type, version, version), VersError, `${type} ${version}`)
+  assert.throws(() => isValid(null), TypeError)
+})

@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+First release.
+
+- `parse()`, `normalize()`, `isValid()`, `contains()`, `Vers.from()`,
+  `compareVersions()`, `supportedTypes()`, `getScheme()`.
+- Version orderings for npm, pypi, maven, nuget, conan, openssl, apk, gentoo,
+  alpm, intdot, lexicographic and datetime.
+- Vendored VERS test suite (package-url/vers-spec `068bb55`): 1980 of the
+  1984 cases outside native range conversion pass; 4 documented deviations.
+- Not yet implemented: converting native ranges to VERS (`from_native`).

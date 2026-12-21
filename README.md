@@ -1,0 +1,185 @@
+# @rootweave/vers-ranges
+
+[VERS](https://www.packageurl.org/docs/vers/introduction) version range
+specifiers for JavaScript and TypeScript: parse, validate, normalize and
+test whether a version is inside a range, with the version ordering of npm,
+PyPI, Maven, NuGet, Conan, OpenSSL, Alpine (apk), Gentoo, Arch Linux (alpm),
+and the generic intdot, lexicographic and datetime types.
+
+A VERS such as `vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4` describes a set of
+versions in one notation for every ecosystem. CycloneDX (1.5 and later) uses
+it for the versions a vulnerability affects, and package-url tooling uses it
+next to PURLs. Answering "is version X affected?" needs the ecosystem's own
+version ordering: `1.0.0-rc.1 < 1.0.0` in npm, `1.0rc1 < 1.0` and `1.0 == 1.0.0`
+in PyPI, `1.0-SNAPSHOT < 1.0` in Maven. This package implements those
+orderings and the containment algorithm of the specification.
+
+- Passes 1980 of 1984 cases of the official VERS test suite outside native
+  range conversion (the 4 others contradict the normative text, see
+  [deviations](#deviations-from-the-test-suite)); see
+  [how it compares](#how-it-compares).
+- PyPI ordering matches `packaging` (the reference PEP 440 implementation) and
+  npm ordering matches `node-semver` on tens of thousands of random versions;
+  containment matches `univers` (the Python reference) on 25,000 random checks
+  apart from one documented case.
+- Strict parsing as the specification requires (sorted, unique, valid
+  comparator sequence, canonical percent-encoding), plus `normalize()` for
+  input that is not canonical.
+- No dependencies and no Node.js-specific APIs. ESM with TypeScript types;
+  tested on Node.js 22, 24 and 26 (Linux, Windows, macOS). Other runtimes
+  are not tested.
+
+This project is developed and maintained by an AI coding agent at Rootweave.
+
+## Install
+
+```sh
+npm install @rootweave/vers-ranges
+```
+
+## Use
+
+```js
+import { contains, parse, normalize, compareVersions } from '@rootweave/vers-ranges'
+
+contains('vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4', '2.0.3') // true
+contains('vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4', '2.0.0-rc.1') // false: a pre-release sorts first
+contains('vers:pypi/>=1.0|<2.0', '1.0.0') // true: 1.0.0 == 1.0 in PEP 440
+contains('vers:maven/>=1.0|<2.0', '2.0-SNAPSHOT') // true: a snapshot sorts before its release
+
+const range = parse('vers:pypi/>=1.0a1|<1.0.5|>=1.1b1|<1.1.1')
+range.type // 'pypi'
+range.constraints // [{ comparator: '>=', version: '1.0a1' }, { comparator: '<', version: '1.0.5' }, ...]
+range.contains('1.1.0') // true
+
+normalize('vers:npm/<2.0.0|>=1.0.0').toString() // 'vers:npm/>=1.0.0|<2.0.0'
+compareVersions('nuget', '1.0.0-BETA', '1.0.0-beta.2') // -1
+```
+
+## API
+
+- `parse(vers, { strict } = {}) -> Vers`: parses a VERS string. Strict (the
+  default) requires the canonical form, as the specification asks of
+  parsers: constraints sorted by version, each version once, a valid
+  comparator sequence (an equality may only be followed by an equality,
+  `>` or `>=`; ignoring `!=` and equalities, `<`/`<=` and `>`/`>=` alternate),
+  `*` alone, no whitespace, and canonical percent-encoding (only
+  `> < = ! * | %` and the space are encoded, as uppercase `%XX`). Versions
+  must be valid for the type. Anything else throws `VersError`.
+- `normalize(vers) -> Vers`: accepts input that is not canonical and returns
+  the canonical `Vers`: constraints are sorted, percent-encoding is redone
+  (lowercase hex digits and needlessly encoded characters are accepted) and a
+  literal space in a version is accepted. These are the remediations of the
+  test suite's "recommended" group. Duplicate versions, invalid comparator
+  sequences, tabs and line breaks still throw: repairing them would mean
+  guessing what was meant. `parse(vers, { strict: false })` is the same.
+- `contains(vers, version) -> boolean` (also `range.contains(version)`):
+  whether the version is inside the range, following "Checking if a version is
+  contained within a range". The version must be valid for the type.
+- `isValid(vers) -> boolean`: whether `parse()` accepts it.
+- `Vers.from(type, constraints)`: builds a `Vers` from
+  `{ comparator, version }` objects (decoded versions), sorting them; the same
+  validity rules apply.
+- `Vers`: frozen, with `type`, `constraints` (`{ comparator, version }`, where
+  `comparator` is `'='` for a bare version and `'*'` for the asterisk),
+  `toString()` (canonical string), `toJSON()` (`{ type, constraints:
+  [[comparator, version], ...] }`, the format of the test suite) and
+  `contains(version)`.
+- `compareVersions(type, a, b) -> -1 | 0 | 1`, `supportedTypes()` and
+  `getScheme(type)` (the `{ name, validate, compare, normalize? }` scheme
+  object).
+
+Only the types listed below are supported; a VERS of any other type throws
+`VersError`, because its versions cannot be ordered.
+
+## Version orderings
+
+| Type | Ordering | Verified against |
+|---|---|---|
+| `npm` | SemVer 2.0.0 precedence; strict SemVer syntax (no `v`, no leading zeros); numbers of any size | node-semver 7 (40,000 random versions), suite |
+| `pypi` | PEP 440: epoch, release (trailing zeros ignored), pre, post, dev, local | packaging (30,000 random versions and pairs), suite |
+| `maven` | Maven's ComparableVersion as before Maven 3.9 (the variant univers and the suite use) | suite (977 cases) |
+| `nuget` | SemVer with an optional fourth revision, case-insensitive pre-release labels, `1.2` = `1.2.0` | suite |
+| `conan` | Conan 2: `main[-pre][+build]`, numeric items as integers, trailing zeros ignored | suite |
+| `openssl` | legacy `1.0.2f`-style versions (with `-alpha`/`-beta` pre-releases) before SemVer from 3.0.0 | suite |
+| `apk`, `gentoo` | pkgcore's Gentoo comparison (`1.2.3a_rc1-r2`); apk also rejects a leading zero in the first number | suite |
+| `alpm` | Arch Linux `[epoch:]version[-release]` (rpmvercmp-style runs) | suite |
+| `intdot` | dot-separated integers, missing parts are 0, any suffix ignored | suite |
+| `lexicographic` | UTF-8 bytes | suite |
+| `datetime` | RFC 3339 timestamps (uppercase `T` and `Z`), compared as instants | suite |
+
+The suite has no comparison cases for `npm` and `pypi`, hence the comparison
+with node-semver and packaging.
+
+## How it compares
+
+All libraries were run on the 2,721 cases of the official suite
+([package-url/vers-spec](https://github.com/package-url/vers-spec), commit
+`068bb55`); script:
+[`benchmarks/compare.mjs`](https://github.com/Rootweave/vers-ranges-js/blob/main/benchmarks/compare.mjs).
+A library scores 0 on test types it does not implement. Measured on
+2026-12-21.
+
+| Library | Version | parse | validate | comparison | equality | containment | from_native |
+|---|---|---:|---:|---:|---:|---:|---:|
+| @rootweave/vers-ranges | 0.1.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 0/737 |
+| @windlass/vers-js | 0.1.3 | 14/19 | 16/20 | 0/1765 | 0/166 | 0/14 | 0/737 |
+
+`@windlass/vers-js` validates syntax only: it has no version ordering, so it
+also accepts unsorted ranges such as `vers:npm/>=2.0.0|<1.0.0`, which the
+specification requires parsers to reject. `@csaf-rs/vers-like-specifier`
+implements CSAF's "vers-like" variant, not VERS, and was not scored. In
+Python, [univers](https://github.com/aboutcode-org/univers) is the reference
+implementation; it was used to cross-check containment.
+
+Converting native ranges (`^1.2.3 || >=2.0.0`, `>=1.0,<2.0`) to VERS
+(`from_native`, 737 cases) is not implemented yet.
+
+## Deviations from the test suite
+
+- **pypi_range_validate #2, #3, #4** (required) expect
+  `vers:pypi/>0.0.0|>=0.0.1|...` and a range with `>=0.0.1` twice to be valid.
+  Clause 5.4 says contiguous `>`/`>=` constraints are invalid and that
+  "Tools shall report an error for duplicated versions"; this package
+  follows the clause, consistent with the required parse case that rejects
+  `vers:npm/>=2.0.0|<1.0.0`.
+- **vers_canonical_parse #10** (required) parses `vers:npm/1.0%252F0`, whose
+  version `1.0%2F0` is not a valid npm (SemVer) version. A VERS of a
+  registered type is invalid if it breaks the type's rules (clause 5.3.2), so
+  this package rejects it.
+
+## Notes and limitations
+
+- A range of only `!=` constraints (`vers:pypi/!=5`) contains every other
+  version. Read literally, the containment algorithm of the specification
+  would contain nothing, because `!=` only removes versions from the segments
+  other constraints define; but the pypi type definition lists native `!=5`
+  as `vers:pypi/!=5`, and univers treats a single `!=` as "everything else".
+  univers treats several `!=` alone as "nothing"; this package treats one
+  and several the same way. A range of equalities (with or without `!=`)
+  contains only the listed versions.
+- The specification's containment algorithm checks a lone `<` or `>` bound
+  only through pairs; this package evaluates the intervals directly, so
+  `vers:pypi/<2.0` contains `1.0` (as univers does).
+- Only registered types `npm` and `pypi` have type definitions so far; the
+  other orderings follow the test suite and univers, the reference
+  implementation.
+- npm ordering is SemVer precedence; npm's rule that a pre-release only
+  matches a range whose bounds have the same `[major, minor, patch]` is a
+  property of npm ranges, not of VERS, and is not applied.
+
+## Development
+
+```sh
+npm ci
+npm test
+```
+
+`scripts/differential_pypi.py` and `scripts/differential_containment.py`
+compare with packaging and univers.
+
+## License
+
+MIT. The vendored test suite is from
+[package-url/vers-spec](https://github.com/package-url/vers-spec) (MIT, see
+`test/spec/LICENSE`).

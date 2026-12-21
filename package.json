@@ -1,0 +1,49 @@
+{
+  "name": "@rootweave/vers-ranges",
+  "version": "0.1.0",
+  "description": "VERS version range specifiers (package-url/vers-spec): parse, validate and test containment, with npm, PyPI, Maven and other version orderings",
+  "keywords": [
+    "vers",
+    "version-range",
+    "purl",
+    "package-url",
+    "cyclonedx",
+    "vulnerability",
+    "semver",
+    "pep440",
+    "maven"
+  ],
+  "license": "MIT",
+  "author": "Rootweave",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rootweave/vers-ranges-js.git"
+  },
+  "homepage": "https://github.com/Rootweave/vers-ranges-js#readme",
+  "bugs": "https://github.com/Rootweave/vers-ranges-js/issues",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2"
+  }
+}
