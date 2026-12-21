@@ -14,16 +14,15 @@ function kind (c: string): number {
 }
 
 function runs (text: string): string[] {
+  // Slices instead of string concatenation, which made long runs quadratic.
   const parts: string[] = []
-  let current = ''
-  for (const c of text) {
-    if (current === '' || kind(c) === kind(current[0] as string)) current += c
-    else {
-      parts.push(current)
-      current = c
+  let start = 0
+  for (let i = 1; i <= text.length; i++) {
+    if (i === text.length || kind(text[i] as string) !== kind(text[start] as string)) {
+      parts.push(text.slice(start, i))
+      start = i
     }
   }
-  if (current !== '') parts.push(current)
   return parts
 }
 

@@ -10,4 +10,7 @@ First release.
   alpm, intdot, lexicographic and datetime.
 - Vendored VERS test suite (package-url/vers-spec `068bb55`): 1980 of the
   1984 cases outside native range conversion pass; 4 documented deviations.
+- Reviewed before release: linear-time alpm comparison, bounded Maven nesting,
+  rejection of ranges without a consistent order (maven, conan, alpm),
+  stricter `normalize()`, and fixes to datetime, apk, nuget and pypi edge cases.
 - Not yet implemented: converting native ranges to VERS (`from_native`).

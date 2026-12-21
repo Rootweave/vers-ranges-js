@@ -5,6 +5,9 @@ import { cmp, type VersionScheme } from './scheme.js'
 
 type Item = bigint | string | Item[]
 
+// Bounds recursion in compareItem(); univers (Python recursion limit) fails at about 1000.
+const MAX_DEPTH = 500
+
 const QUALIFIERS = ['alpha', 'beta', 'milestone', 'rc', 'snapshot', '', 'sp']
 const ALIASES: Record<string, string> = { ga: '', final: '', cr: 'rc' }
 
@@ -43,7 +46,10 @@ function parseMaven (version: string): Item[] {
   let current = parsed
   let start = 0
   let digit = false
+  let depth = 0
   const newList = (): void => {
+    // Each '-' and each switch between letters and digits nests a list; comparison recurses per level.
+    if (++depth > MAX_DEPTH) throw new VersError(`a Maven version with more than ${MAX_DEPTH} nested parts`)
     normalize(current)
     const sub: Item[] = []
     current.push(sub)
@@ -119,6 +125,7 @@ export const maven: VersionScheme = {
   name: 'maven',
   validate (version) {
     if (version.trim() === '') throw new VersError('an empty Maven version')
+    parsedMaven(version)
   },
   compare (a, b) {
     return compareItem(parsedMaven(a), parsedMaven(b))

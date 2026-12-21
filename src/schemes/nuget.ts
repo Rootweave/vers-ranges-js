@@ -40,10 +40,11 @@ export const nuget: VersionScheme = {
   normalize (version) {
     // Only the pre-release label is case-insensitive; everything else keeps its spelling.
     const text = version.trim()
-    const dash = text.indexOf('-')
-    if (dash === -1) return text
-    const plus = text.indexOf('+', dash)
-    return text.slice(0, dash) + (plus === -1 ? text.slice(dash) : text.slice(dash, plus)).toLowerCase() + (plus === -1 ? '' : text.slice(plus))
+    const plus = text.indexOf('+')
+    const main = plus === -1 ? text : text.slice(0, plus)
+    const build = plus === -1 ? '' : text.slice(plus)
+    const dash = main.indexOf('-')
+    return dash === -1 ? text : main.slice(0, dash) + main.slice(dash).toLowerCase() + build
   },
   compare (a, b) {
     const x = parseNuget(a)

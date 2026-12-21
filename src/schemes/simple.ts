@@ -47,14 +47,17 @@ function instant (version: string): [bigint, string] {
   const m = DATETIME.exec(version)
   if (m === null) throw new VersError(`invalid datetime version ${JSON.stringify(version)} (RFC 3339, uppercase T and Z)`)
   const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4], m[5], m[6]].map(Number) as number[]
-  const days = Date.UTC(year as number, (month as number) - 1, day as number) / 86400000
-  const check = new Date(Date.UTC(year as number, (month as number) - 1, day as number))
+  // setUTCFullYear, unlike Date.UTC, does not map years 0-99 to 1900-1999.
+  const check = new Date(0)
+  check.setUTCFullYear(year as number, (month as number) - 1, day as number)
+  const days = check.getTime() / 86400000
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== (month as number) - 1 || check.getUTCDate() !== day ||
       (hour as number) > 23 || (minute as number) > 59 || (second as number) > 60) {
     throw new VersError(`invalid datetime version ${JSON.stringify(version)}`)
   }
   let offset = 0
   if (m[8] === undefined) {
+    if (Number(m[10]) > 23 || Number(m[11]) > 59) throw new VersError(`invalid offset in datetime version ${JSON.stringify(version)}`)
     const sign = m[9] === '-' ? -1 : 1
     offset = sign * (Number(m[10]) * 3600 + Number(m[11]) * 60)
   }

@@ -20,8 +20,9 @@ orderings and the containment algorithm of the specification.
   [how it compares](#how-it-compares).
 - PyPI ordering matches `packaging` (the reference PEP 440 implementation) and
   npm ordering matches `node-semver` on tens of thousands of random versions;
-  containment matches `univers` (the Python reference) on 25,000 random checks
-  apart from one documented case.
+  the maven, nuget, conan, gentoo, apk and alpm orderings match `univers` (the
+  Python reference) on 20,000 random pairs each, and PyPI containment matches
+  univers on 25,000 random checks apart from one documented case.
 - Strict parsing as the specification requires (sorted, unique, valid
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
@@ -69,10 +70,11 @@ compareVersions('nuget', '1.0.0-BETA', '1.0.0-beta.2') // -1
 - `normalize(vers) -> Vers`: accepts input that is not canonical and returns
   the canonical `Vers`: constraints are sorted, percent-encoding is redone
   (lowercase hex digits and needlessly encoded characters are accepted) and a
-  literal space in a version is accepted. These are the remediations of the
+  literal space inside a version is accepted. These are the remediations of the
   test suite's "recommended" group. Duplicate versions, invalid comparator
-  sequences, tabs and line breaks still throw: repairing them would mean
-  guessing what was meant. `parse(vers, { strict: false })` is the same.
+  sequences, tabs and line breaks, unencoded `< > = ! *` in a version and a
+  literal space at either end of a version (`>=1.0 | <2.0`) still throw:
+  repairing them would mean guessing what was meant. `parse(vers, { strict: false })` is the same.
 - `contains(vers, version) -> boolean` (also `range.contains(version)`):
   whether the version is inside the range, following "Checking if a version is
   contained within a range". The version must be valid for the type.
@@ -161,6 +163,18 @@ Converting native ranges (`^1.2.3 || >=2.0.0`, `>=1.0,<2.0`) to VERS
 - The specification's containment algorithm checks a lone `<` or `>` bound
   only through pairs; this package evaluates the intervals directly, so
   `vers:pypi/<2.0` contains `1.0` (as univers does).
+- The maven and conan orderings of the reference implementation are not
+  transitive for some unusual versions (maven: `1 < 1.a < 1a1 < 1`; conan:
+  `9 < 10 < 1a < 9`, as a number and a non-number compare as strings), and in
+  alpm `1.0` equals both `1.0-1` and `1.0-2`, which differ. A range whose
+  versions cannot be put in one consistent order is rejected, because it has no
+  canonical form. If a version equals several constraints (alpm), any `!=`
+  excludes it; otherwise any `=`, `<=` or `>=` among them includes it.
+- Maven versions with more than 500 nested parts (each `-` and each switch
+  between letters and digits nests one) are rejected rather than compared;
+  univers fails at about 1,000.
+- pypi versions may have surrounding spaces (`%201.0`), which PEP 440 and
+  packaging ignore.
 - Only registered types `npm` and `pypi` have type definitions so far; the
   other orderings follow the test suite and univers, the reference
   implementation.
@@ -175,8 +189,9 @@ npm ci
 npm test
 ```
 
-`scripts/differential_pypi.py` and `scripts/differential_containment.py`
-compare with packaging and univers.
+`scripts/differential_pypi.py`, `scripts/differential_containment.py` and
+`scripts/differential_orderings.py` (with `.mjs`) compare with packaging and
+univers; their usage is at the top of each file.
 
 ## License
 

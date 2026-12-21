@@ -100,7 +100,7 @@ export const apk: VersionScheme = {
   name: 'apk',
   validate (version) {
     validateGentoo(version)
-    const first = (version.split('.')[0] as string).split('-')[0] as string
+    const first = (removeSpaces(version).split('.')[0] as string).split('-')[0] as string
     if (/^[0-9]+$/.test(first) && String(BigInt(first)) !== first) {
       throw new VersError(`invalid apk version ${JSON.stringify(version)} (leading zero)`)
     }

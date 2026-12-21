@@ -35,7 +35,8 @@ const cache = new Map<string, Key>()
 function key (version: string): Key {
   const cached = cache.get(version)
   if (cached) return cached
-  const m = PATTERN.exec(version)
+  // packaging ignores surrounding whitespace.
+  const m = PATTERN.exec(version.trim())
   if (m === null || m.groups === undefined) throw new VersError(`invalid PyPI version ${JSON.stringify(version)}`)
   const g = m.groups
   const release = (g.release as string).split('.').map((n) => BigInt(n))

@@ -110,3 +110,82 @@ test('invalid versions per type', () => {
   for (const [type, version] of cases) assert.throws(() => compareVersions(type, version, version), VersError, `${type} ${version}`)
   assert.throws(() => isValid(null), TypeError)
 })
+
+// Regressions from the pre-release review (2026-12-21).
+test('long alpm versions compare in linear time', () => {
+  const start = performance.now()
+  assert.equal(contains('vers:alpm/>=1', '.'.repeat(200000)), false)
+  assert.ok(performance.now() - start < 2000)
+})
+
+test('deeply nested Maven versions are rejected, not a stack overflow', () => {
+  const v = 'a1'.repeat(4000)
+  assert.equal(isValid(`vers:maven/${v}|${v}b`), false)
+  assert.throws(() => compareVersions('maven', v, v + 'b'), VersError)
+  assert.throws(() => compareVersions('maven', '1-'.repeat(12000), '1'), VersError)
+  assert.equal(compareVersions('maven', 'a1'.repeat(200), 'a1'.repeat(200) + 'b'), -1)
+})
+
+test('constraints that cannot be ordered consistently are rejected', () => {
+  // maven: 1 < 1.a < 1a1 < 1; conan: 9 < 10 < 1a < 9 (cycles of the reference orderings).
+  for (const order of [['1', '1.a', '1a1'], ['1.a', '1a1', '1'], ['1a1', '1', '1.a']]) {
+    assert.equal(isValid(`vers:maven/${order.join('|')}`), false)
+    assert.throws(() => Vers.from('maven', order.map((version) => ({ comparator: '=', version }))), VersError)
+  }
+  for (const order of [['9', '10', '1a'], ['10', '1a', '9'], ['1a', '9', '10']]) {
+    assert.equal(isValid(`vers:conan/${order.join('|')}`), false)
+  }
+})
+
+test('a version equal to several constraints (alpm) does not depend on their order', () => {
+  assert.equal(contains('vers:alpm/<1.0-1|>=1.0-2', '1.0'), true)
+  assert.equal(contains('vers:alpm/<=1.0-1|>1.0-2', '1.0'), true)
+  assert.equal(contains('vers:alpm/<1.0-1|>1.0-2', '1.0'), false)
+  assert.equal(contains('vers:alpm/!=1.0-1|>=1.0-2', '1.0'), false)
+})
+
+test('normalize does not guess at unencoded comparator characters or padded versions', () => {
+  assert.throws(() => normalize('vers:maven/>=1.0 | <2.0'), VersError)
+  assert.throws(() => normalize('vers:maven/>=1.0|<2.0 '), VersError)
+  assert.throws(() => normalize('vers:maven/>=1.0|<2=0'), VersError)
+  assert.equal(normalize('vers:lexicographic/1 2').toString(), 'vers:lexicographic/1%202')
+  assert.equal(normalize('vers:maven/%201.0').toString(), parse('vers:maven/%201.0').toString())
+})
+
+test('Vers.from applies the character rules of parse', () => {
+  assert.throws(() => Vers.from('lexicographic', [{ comparator: '=', version: 'é' }]), VersError)
+  assert.throws(() => Vers.from('maven', [{ comparator: '=', version: '1.0\t' }]), VersError)
+  assert.equal(Vers.from('lexicographic', [{ comparator: '=', version: 'a b' }]).toString(), 'vers:lexicographic/a%20b')
+})
+
+test('datetime edge cases', () => {
+  assert.equal(isValid('vers:datetime/0050-06-01T00:00:00Z'), true)
+  assert.equal(compareVersions('datetime', '0050-06-01T00:00:00Z', '1950-06-01T00:00:00Z'), -1)
+  assert.equal(isValid('vers:datetime/2020-01-01T00:00:00+99:99'), false)
+  assert.equal(isValid('vers:datetime/2020-01-01T00:00:00+24:00'), false)
+  assert.equal(isValid('vers:datetime/2020-01-01T00:00:00+23:59'), true)
+})
+
+test('apk leading zero cannot hide behind spaces', () => {
+  for (const v of ['01.0', '%2001.0', '0%201.0']) assert.equal(isValid(`vers:apk/${v}`), false, v)
+})
+
+test('nuget normalize keeps the spelling of build metadata', () => {
+  assert.equal(getScheme('nuget').normalize('1.0.0+Build-X'), '1.0.0+Build-X')
+  assert.equal(getScheme('nuget').normalize('1.0.0-RC.1+Build-X'), '1.0.0-rc.1+Build-X')
+})
+
+test('contains validates the version for *', () => {
+  assert.throws(() => contains('vers:npm/*', 'not a version'), VersError)
+  assert.equal(contains('vers:npm/*', '1.0.0'), true)
+})
+
+test('Vers cannot be constructed or schemes changed from outside', () => {
+  assert.throws(() => new Vers('npm', [{ comparator: '>=', version: 'garbage' }]), TypeError)
+  assert.ok(Object.isFrozen(getScheme('npm')))
+})
+
+test('pypi ignores surrounding spaces like packaging', () => {
+  assert.equal(contains('vers:pypi/%201.0', '1.0'), true)
+  assert.equal(compareVersions('pypi', '1.0 ', '1.0'), 0)
+})

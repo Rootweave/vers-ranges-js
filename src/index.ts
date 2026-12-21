@@ -32,7 +32,9 @@ export interface Constraint {
 }
 
 const SCHEMES = new Map<string, VersionScheme>()
-for (const scheme of [npm, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, intdot, lexicographic, datetime]) SCHEMES.set(scheme.name, scheme)
+for (const scheme of [npm, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, intdot, lexicographic, datetime]) {
+  SCHEMES.set(scheme.name, Object.freeze(scheme))
+}
 
 /** The VERS types this package can order versions for. */
 export function supportedTypes (): string[] {
@@ -52,6 +54,11 @@ function schemeFor (type: string): VersionScheme {
   return scheme
 }
 
+// Types whose reference ordering is not transitive (inherited from univers and the suite):
+// maven and conan have cycles (maven 1 < 1.a < 1a1 < 1), alpm equality is not transitive
+// (1.0 = 1.0-1 and 1.0 = 1.0-2, but 1.0-1 < 1.0-2).
+const NOT_TRANSITIVE: ReadonlySet<string> = new Set(['maven', 'conan', 'alpm'])
+
 const TYPE_RE = /^[a-z][a-z0-9.-]*$/
 // ASCII whitespace (WHATWG definition): tab, line feed, form feed, carriage return, space.
 const WHITESPACE_RE = /[\t\n\f\r ]/
@@ -68,17 +75,22 @@ function encodeVersion (version: string): string {
   return out
 }
 
+// 5.3.3.2: printable ASCII; the space is the one exception (percent-encoded in the string).
+function checkCharacters (version: string): void {
+  if (!/^[\x20-\x7e]*$/.test(version)) throw new VersError(`a version is printable ASCII: ${JSON.stringify(version)}`)
+}
+
 function decodeVersion (raw: string, strict: boolean): string {
   if (strict ? PERCENT_RE.test(raw) : /%(?![0-9A-Fa-f]{2})/.test(raw)) {
     throw new VersError(`invalid percent-encoding in version ${JSON.stringify(raw)}`)
   }
   const version = raw.replace(/%([0-9A-Fa-f]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
-  for (const char of version) {
-    const code = char.charCodeAt(0)
-    // 5.3.3.2: printable ASCII; the space is the one exception, and only percent-encoded.
-    if (code > 0x7e || (code < 0x21 && char !== ' ')) {
-      throw new VersError(`a version is printable ASCII: ${JSON.stringify(raw)}`)
-    }
+  checkCharacters(version)
+  if (!strict) {
+    // A raw '<', '>', '=', '!' or '*' inside a version, or a space at either end, almost certainly comes
+    // from formatting such as 'vers:npm/>=1.0 | <2.0'; repairing it would mean guessing.
+    if (/[<>=!*]/.test(raw)) throw new VersError(`unencoded '<', '>', '=', '!' or '*' in version ${JSON.stringify(raw)}`)
+    if (raw.startsWith(' ') || raw.endsWith(' ')) throw new VersError(`a version starts or ends with a literal space: ${JSON.stringify(raw)}`)
   }
   if (strict && encodeVersion(version) !== raw) {
     throw new VersError(`non-canonical encoding of version ${JSON.stringify(raw)} (only > < = ! * | % and space are encoded, as %XX)`)
@@ -132,13 +144,17 @@ export interface ParseOptions {
   strict?: boolean
 }
 
+const TOKEN = Symbol('Vers')
+
 /** A parsed, valid VERS. `toString()` gives the canonical string. */
 export class Vers {
   readonly type: string
   readonly constraints: readonly Constraint[]
 
   /** Use {@link parse}, {@link normalize} or {@link Vers.from}. */
-  private constructor (type: string, constraints: readonly Constraint[]) {
+  private constructor (token: symbol, type: string, constraints: readonly Constraint[]) {
+    // TypeScript's `private` does not stop plain JavaScript; every Vers is built through Vers.from.
+    if (token !== TOKEN) throw new TypeError('use parse(), normalize() or Vers.from() to create a Vers')
     this.type = type
     this.constraints = Object.freeze(constraints.map((c) => Object.freeze({ ...c })))
     Object.freeze(this)
@@ -159,10 +175,11 @@ export class Vers {
     if (list.length === 0) throw new VersError('a VERS has at least one constraint')
     if (list.some((c) => c.comparator === '*')) {
       if (list.length !== 1 || (list[0] as Constraint).version !== '') throw new VersError("'*' stands alone and has no version")
-      return new Vers(type, list)
+      return new Vers(TOKEN, type, list)
     }
     for (const c of list) {
       if (c.version === '') throw new VersError('a version is empty')
+      checkCharacters(c.version)
       scheme.validate(c.version)
     }
     const sorted = [...list].sort((a, b) => scheme.compare(a.version, b.version))
@@ -171,8 +188,18 @@ export class Vers {
         throw new VersError(`the version ${JSON.stringify((sorted[i + 1] as Constraint).version)} occurs more than once`)
       }
     }
+    if (NOT_TRANSITIVE.has(type)) {
+      // Without a transitive order, sorting can leave pairs out of order; then no canonical order exists.
+      for (let i = 0; i < sorted.length; i++) {
+        for (let j = i + 2; j < sorted.length; j++) {
+          if (scheme.compare((sorted[i] as Constraint).version, (sorted[j] as Constraint).version) >= 0) {
+            throw new VersError(`the ${type} versions ${JSON.stringify((sorted[i] as Constraint).version)} and ${JSON.stringify((sorted[j] as Constraint).version)} cannot be ordered consistently with the others`)
+          }
+        }
+      }
+    }
     checkSequence(sorted)
-    return new Vers(type, sorted)
+    return new Vers(TOKEN, type, sorted)
   }
 
   /** True if `version` is in the range. Throws VersError for a version that is not valid for the type. */
@@ -265,14 +292,16 @@ export function isValid (vers: string): boolean {
 export function contains (vers: string | Vers, version: string): boolean {
   const range = typeof vers === 'string' ? parse(vers) : vers
   if (typeof version !== 'string') throw new TypeError(`expected a string version, not ${typeof version}`)
-  if (range.constraints.length === 1 && (range.constraints[0] as Constraint).comparator === '*') return true
   const scheme = schemeFor(range.type)
   scheme.validate(version)
-  for (const c of range.constraints) {
-    if (scheme.compare(version, c.version) === 0) {
-      // Equal to a version: in for '=', '<=', '>='; out for '!=', '<', '>'.
-      return c.comparator === '=' || c.comparator === '<=' || c.comparator === '>='
-    }
+  if (range.constraints.length === 1 && (range.constraints[0] as Constraint).comparator === '*') return true
+  // Equal to a constraint's version: in for '=', '<=', '>='; out for '!=', '<', '>'. Where equality
+  // is not transitive (alpm), a version can equal several constraints: any '!=' excludes it, otherwise
+  // any including comparator includes it, independent of the order of the constraints.
+  const equal = range.constraints.filter((c) => scheme.compare(version, c.version) === 0)
+  if (equal.length > 0) {
+    if (equal.some((c) => c.comparator === '!=')) return false
+    return equal.some((c) => c.comparator === '=' || c.comparator === '<=' || c.comparator === '>=')
   }
   const bounds = range.constraints.filter((c) => c.comparator !== '=' && c.comparator !== '!=')
   if (bounds.length === 0) {
