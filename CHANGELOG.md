@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0
+## 0.2.0 (unreleased)
 
 - `gem` (RubyGems) version ordering as RubyGems 3.5 and later compare versions;
   OSV `RubyGems` entries map to it.
