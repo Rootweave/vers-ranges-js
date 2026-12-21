@@ -12,6 +12,7 @@ interface Parsed {
 const EPOCH_MAX = 2147483647
 
 function parseDebian (version: string): Parsed {
+  if (typeof version !== 'string') throw new TypeError('a version is a string')
   const fail = (why: string): never => { throw new VersError(`invalid Debian version ${JSON.stringify(version)}: ${why}`) }
   if (version === '') fail('empty')
   if (/\s/.test(version)) fail('whitespace')

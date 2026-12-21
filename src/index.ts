@@ -334,6 +334,7 @@ export function contains (vers: string | Vers, version: string): boolean {
 
 /** Compares two versions of a supported type: negative, zero or positive. */
 export function compareVersions (type: string, a: string, b: string): number {
+  if (typeof a !== 'string' || typeof b !== 'string') throw new TypeError('versions are strings')
   const scheme = schemeFor(type)
   scheme.validate(a)
   scheme.validate(b)

@@ -362,3 +362,11 @@ test('rpm: rpmvercmp ordering and validation', () => {
 })
 
 test('rpm: leading zeros', () => assert.equal(compareVersions('rpm', '1.01.2', '1.1.2'), 0))
+
+test('compareVersions and schemes reject non-string versions', () => {
+  for (const type of ['deb', 'rpm', 'pypi', 'alpm']) {
+    for (const bad of [1, null, undefined, {}, ['1']]) assert.throws(() => compareVersions(type, bad, '1'), TypeError, `${type} ${bad}`)
+  }
+  assert.throws(() => getScheme('deb').validate(['1']), TypeError)
+  assert.throws(() => getScheme('rpm').validate(['1']), TypeError)
+})

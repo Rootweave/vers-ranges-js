@@ -14,6 +14,7 @@ interface Parsed {
 const PART = /^[A-Za-z0-9._+~^]+$/
 
 function parseRpm (text: string): Parsed {
+  if (typeof text !== 'string') throw new TypeError('a version is a string')
   const fail = (why: string): never => { throw new VersError(`invalid RPM version ${JSON.stringify(text)}: ${why}`) }
   let rest = text
   let epoch = 0n
