@@ -12,6 +12,7 @@ import { alpm } from './schemes/alpm.js'
 import { conan } from './schemes/conan.js'
 import { apk, gentoo } from './schemes/gentoo.js'
 import { maven } from './schemes/maven.js'
+import { npmRangeIntervals } from './native/npm.js'
 import { nuget } from './schemes/nuget.js'
 import { openssl } from './schemes/openssl.js'
 import { pypi } from './schemes/pypi.js'
@@ -332,4 +333,35 @@ export function compareVersions (type: string, a: string, b: string): number {
   scheme.validate(a)
   scheme.validate(b)
   return Math.sign(scheme.compare(a, b))
+}
+
+const NATIVE: Record<string, (range: string) => ReturnType<typeof npmRangeIntervals>> = { npm: npmRangeIntervals }
+
+/** The types whose native range notation fromNative() converts. */
+export function nativeTypes (): string[] {
+  return Object.keys(NATIVE)
+}
+
+/**
+ * Converts a range in an ecosystem's own notation to a VERS, for example the npm range
+ * `^1.2.3 || >=2.0.0 <2.1.0` to `vers:npm/>=1.2.3|<2.0.0|>=2.0.0|<2.1.0`... merged where intervals meet.
+ */
+export function fromNative (type: string, range: string): Vers {
+  const convert = Object.hasOwn(NATIVE, type) ? NATIVE[type] : undefined
+  if (convert === undefined) throw new VersError(`converting native ${JSON.stringify(type)} ranges is not supported`)
+  const intervals = convert(range)
+  const first = intervals[0]
+  if (intervals.length === 1 && first !== undefined && first.lo === undefined && first.hi === undefined) {
+    return Vers.from(type, [{ comparator: '*', version: '' }])
+  }
+  const constraints: Constraint[] = []
+  for (const i of intervals) {
+    if (i.lo !== undefined && i.lo === i.hi) {
+      constraints.push({ comparator: '=', version: i.lo })
+      continue
+    }
+    if (i.lo !== undefined) constraints.push({ comparator: i.loInclusive ? '>=' : '>', version: i.lo })
+    if (i.hi !== undefined) constraints.push({ comparator: i.hiInclusive ? '<=' : '<', version: i.hi })
+  }
+  return Vers.from(type, constraints)
 }
