@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
-  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'conan', 'datetime', 'deb', 'gentoo', 'golang', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'conan', 'datetime', 'deb', 'gem', 'gentoo', 'golang', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
   assert.equal(getScheme('nope'), undefined)
   assert.equal(getScheme('npm').name, 'npm')
 })
@@ -298,7 +298,7 @@ test('fromOsv: events, versions, limits and ecosystems', () => {
 
 test('fromOsv: invalid entries', () => {
   const bad = [
-    [{ package: { ecosystem: 'RubyGems' }, versions: ['1.0.0'] }, /no VERS type/],
+    [{ package: { ecosystem: 'Packagist' }, versions: ['1.0.0'] }, /no VERS type/],
     [{ versions: ['1.0.0'] }, /no package.ecosystem/],
     [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'GIT', events: [{ introduced: '0' }, { fixed: 'abc' }] }] }, /GIT range/],
     [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ fixed: '1.0.0' }] }] }, /introduced/],
@@ -382,4 +382,14 @@ test('cargo and golang: SemVer orderings', () => {
   assert.throws(() => Vers.from('golang', [{ comparator: '=', version: 'v1.0.0' }, { comparator: '=', version: '1.0.0' }]), /more than once/)
   assert.equal(fromOsv({ package: { ecosystem: 'crates.io' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.18.4' }] }] }).toString(), 'vers:cargo/<1.18.4')
   assert.equal(fromOsv({ package: { ecosystem: 'Go' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '0.17.0' }] }] }).toString(), 'vers:golang/<0.17.0')
+})
+
+test('gem: RubyGems ordering', () => {
+  const ordered = ['0.9', '1.0.a', '1.0.a.2', '1.0.b1', '1.0.pre', '1.0.rc1', '1.0', '1.0.1', '1.10']
+  for (let i = 0; i + 1 < ordered.length; i++) assert.equal(compareVersions('gem', ordered[i], ordered[i + 1]), -1, `${ordered[i]} ${ordered[i + 1]}`)
+  assert.equal(compareVersions('gem', '1.0', '1.0.0.0'), 0)
+  assert.equal(compareVersions('gem', '1.0-rc1', '1.0.pre.rc1'), 0)
+  assert.equal(compareVersions('gem', '1.0.a10', '1.0.a9'), 1)
+  for (const v of ['', 'a1', '1..0', '1.0_1', 'v1.0']) assert.equal(isValid(`vers:gem/${v}`), false, v)
+  assert.equal(fromOsv({ package: { ecosystem: 'RubyGems' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '2.2.8.1' }] }] }).toString(), 'vers:gem/<2.2.8.1')
 })

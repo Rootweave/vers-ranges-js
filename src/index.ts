@@ -11,6 +11,7 @@ import { VersError } from './errors.js'
 import { alpm } from './schemes/alpm.js'
 import { conan } from './schemes/conan.js'
 import { deb } from './schemes/debian.js'
+import { gem } from './schemes/gem.js'
 import { apk, gentoo } from './schemes/gentoo.js'
 import { maven } from './schemes/maven.js'
 import type { Interval } from './intervals.js'
@@ -38,7 +39,7 @@ export interface Constraint {
 }
 
 const SCHEMES = new Map<string, VersionScheme>()
-for (const scheme of [npm, cargo, golang, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, intdot, lexicographic, datetime]) {
+for (const scheme of [npm, cargo, golang, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, gem, intdot, lexicographic, datetime]) {
   SCHEMES.set(scheme.name, Object.freeze(scheme))
 }
 

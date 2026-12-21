@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- `gem` (RubyGems) version ordering, identical to univers on random versions;
+  OSV `RubyGems` entries map to it.
 - `cargo` and `golang` (SemVer) types; OSV `crates.io` and `Go` entries map to
   them.
 - `rpm` version ordering (rpmvercmp with `~` and `^`), identical to univers on
