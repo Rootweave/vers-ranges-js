@@ -3,7 +3,7 @@
 [VERS](https://www.packageurl.org/docs/vers/introduction) version range
 specifiers for JavaScript and TypeScript: parse, validate, normalize and
 test whether a version is inside a range, with the version ordering of npm,
-crates.io (cargo), Go modules (golang), RubyGems (gem), PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), RPM-based
+crates.io (cargo), Go modules (golang), RubyGems (gem), Hex (hex), PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), RPM-based
 distributions (rpm), Alpine (apk), Gentoo, Arch Linux (alpm), and the generic intdot, lexicographic and datetime types; and conversion of
 npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) and OSV vulnerability ranges to
 VERS.
@@ -34,7 +34,7 @@ orderings and the containment algorithm of the specification.
 - OSV `affected` entries (introduced/fixed/last_affected/limit events and
   versions lists) convert following the OSV schema's evaluation algorithm;
   checked against a literal implementation of that algorithm on about 6,400
-  real OSV entries of npm, crates.io, Go, RubyGems, PyPI, Maven, NuGet, Alpine, Debian,
+  real OSV entries of npm, crates.io, Go, RubyGems, Hex, PyPI, Maven, NuGet, Alpine, Debian,
   Ubuntu, Red Hat, Rocky, AlmaLinux, openSUSE and Mageia packages (2.5 million
   checks, no differences) and on random entries. Some real entries carry malformed
   versions (package-name prefixes, spaces, comma lists, mostly openEuler);
@@ -132,6 +132,7 @@ Only the types listed below are supported; a VERS of any other type throws
 | `npm` | SemVer 2.0.0 precedence; strict SemVer syntax (no `v`, no leading zeros); numbers of any size | node-semver 7 (40,000 random versions), suite |
 | `cargo` | SemVer 2.0.0 precedence, as `npm` | as `npm` |
 | `golang` | SemVer 2.0.0 precedence with an optional leading `v` (`v1.2.3` = `1.2.3`; pseudo-versions and `+incompatible` are SemVer; Go's shorthand `v1` and `v1.2` are rejected) | Go's golang.org/x/mod/semver (25,000 random pairs) |
+| `hex` | SemVer 2.0.0 precedence, as `npm` (Elixir's `Version` also ignores build metadata) | as `npm` |
 | `gem` | RubyGems' `Gem::Version` as of RubyGems 3.5: dot-separated numbers and letters, `-` as `.pre.`, letters make a pre-release that sorts before the release, trailing zeros ignored; univers and RubyGems 3.4 differ for zeros inside a pre-release part (`1.a.0.b` = `1.a.b` since 3.5) | a model of RubyGems 3.5's version.rb (`scripts/differential-gem`, 60,000 random pairs) |
 | `pypi` | PEP 440: epoch, release (trailing zeros ignored), pre, post, dev, local | packaging (30,000 random versions and pairs), suite |
 | `maven` | Maven's ComparableVersion as before Maven 3.9 (the variant univers and the suite use) | suite (977 cases) |
@@ -251,6 +252,7 @@ below every interval, nothing but skipped GIT ranges) throws `VersError`.
 | `crates.io` | `cargo` |
 | `Go` | `golang` |
 | `RubyGems` | `gem` |
+| `Hex` | `hex` |
 | `PyPI` | `pypi` |
 | `Maven`, `Maven:<repository>` | `maven` |
 | `NuGet` | `nuget` |

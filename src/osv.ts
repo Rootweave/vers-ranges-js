@@ -8,6 +8,7 @@ export const OSV_ECOSYSTEMS: Readonly<Record<string, string>> = Object.freeze({
   'crates.io': 'cargo',
   Go: 'golang',
   RubyGems: 'gem',
+  Hex: 'hex',
   PyPI: 'pypi',
   Maven: 'maven',
   NuGet: 'nuget',

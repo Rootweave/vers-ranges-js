@@ -75,3 +75,12 @@ export const golang: VersionScheme = {
   },
   compare: (a, b) => compareSemver(stripV(a), stripV(b))
 }
+
+/** hex: Hex (Elixir, Erlang) package versions are SemVer 2.0.0, compared as Elixir's Version does (build ignored). */
+export const hex: VersionScheme = {
+  name: 'hex',
+  validate (version) {
+    parseSemver(version)
+  },
+  compare: compareSemver
+}

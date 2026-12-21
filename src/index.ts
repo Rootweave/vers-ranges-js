@@ -22,7 +22,7 @@ import { openssl } from './schemes/openssl.js'
 import { pypi } from './schemes/pypi.js'
 import { rpm } from './schemes/rpm.js'
 import type { VersionScheme } from './schemes/scheme.js'
-import { cargo, golang, npm } from './schemes/semver.js'
+import { cargo, golang, hex, npm } from './schemes/semver.js'
 import { datetime, intdot, lexicographic } from './schemes/simple.js'
 
 export { VersError }
@@ -39,7 +39,7 @@ export interface Constraint {
 }
 
 const SCHEMES = new Map<string, VersionScheme>()
-for (const scheme of [npm, cargo, golang, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, gem, intdot, lexicographic, datetime]) {
+for (const scheme of [npm, cargo, golang, hex, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, gem, intdot, lexicographic, datetime]) {
   SCHEMES.set(scheme.name, Object.freeze(scheme))
 }
 

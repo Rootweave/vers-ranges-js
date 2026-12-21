@@ -4,8 +4,8 @@
 
 - `gem` (RubyGems) version ordering as RubyGems 3.5 and later compare versions;
   OSV `RubyGems` entries map to it.
-- `cargo` and `golang` (SemVer) types; OSV `crates.io` and `Go` entries map to
-  them.
+- `cargo`, `golang` and `hex` (SemVer) types; OSV `crates.io`, `Go` and `Hex`
+  entries map to them.
 - `rpm` version ordering (rpmvercmp with `~` and `^`), identical to univers on
   random versions; OSV entries of Red Hat, Rocky Linux, AlmaLinux, SUSE,
   openSUSE, Mageia, Azure Linux and openEuler map to it.

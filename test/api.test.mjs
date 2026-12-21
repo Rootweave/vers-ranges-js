@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
-  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'conan', 'datetime', 'deb', 'gem', 'gentoo', 'golang', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'conan', 'datetime', 'deb', 'gem', 'gentoo', 'golang', 'hex', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
   assert.equal(getScheme('nope'), undefined)
   assert.equal(getScheme('npm').name, 'npm')
 })
@@ -404,4 +404,11 @@ test('gem: RubyGems 3.5 canonical form, ASCII whitespace, linear time', () => {
   assert.throws(() => getScheme('gem').validate(' '.repeat(100000) + 'x'), VersError)
   assert.equal(compareVersions('gem', '1' + '.0'.repeat(50000) + '.a', '1'), -1)
   assert.ok(performance.now() - start < 1000)
+})
+
+test('hex: SemVer ordering and OSV Hex', () => {
+  assert.equal(compareVersions('hex', '1.7.0-rc.0', '1.7.0'), -1)
+  assert.equal(compareVersions('hex', '1.7.0+build', '1.7.0'), 0)
+  assert.equal(isValid('vers:hex/1.7'), false)
+  assert.equal(fromOsv({ package: { ecosystem: 'Hex' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { fixed: '3.0.4' }] }] }).toString(), 'vers:hex/>=1.0.0|<3.0.4')
 })
