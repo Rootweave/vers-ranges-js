@@ -4,7 +4,9 @@
 
 - `fromOsv(affected)` converts an OSV `affected` entry (SEMVER and ECOSYSTEM
   ranges, `versions`) to VERS following the OSV evaluation algorithm;
-  `osvEcosystems()`.
+  `osvEcosystems()`. Reviewed before release (`"0"` only special for
+  `introduced`, limits validated, consistency check for maven/conan/alpm,
+  cached conan parsing).
 - `fromNative('npm', range)` converts npm (node-semver) ranges to VERS, with
   alternatives merged into canonical form; `nativeTypes()`. Passes 480 of the
   491 npm `from_native` cases of the suite; the 11 others are invalid VERS or

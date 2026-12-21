@@ -313,3 +313,21 @@ test('fromOsv: invalid entries', () => {
   assert.equal(fromOsv({ package: { ecosystem: 'npm' }, ranges: [{ type: 'GIT', events: [{ introduced: '0' }] }, { type: 'SEMVER', events: [{ introduced: '1.0.0' }] }] }, { ignoreGit: true }).toString(), 'vers:npm/>=1.0.0')
   assert.throws(() => fromOsv(null), TypeError)
 })
+
+test('fromOsv: review findings ("0" outside introduced, limits, malformed lists, consistency)', () => {
+  const eco = (type, ...events) => fromOsv({ ranges: [{ type: 'ECOSYSTEM', events }] }, { type }).toString()
+  assert.equal(eco('pypi', { introduced: '0a1' }, { fixed: '0' }), 'vers:pypi/>=0a1|<0')
+  assert.equal(eco('pypi', { fixed: '0' }, { introduced: '0' }), 'vers:pypi/<0')
+  assert.equal(eco('pypi', { last_affected: '0' }, { introduced: '0' }), 'vers:pypi/<=0')
+  assert.equal(eco('maven', { introduced: '0-alpha' }, { fixed: '0' }), 'vers:maven/>=0-alpha|<0')
+  assert.throws(() => eco('pypi', { introduced: '1.0' }, { fixed: '2.0' }, { limit: 42 }), /invalid OSV limit 42/)
+  assert.throws(() => eco('pypi', { introduced: '1.0' }, { limit: null }), VersError)
+  assert.throws(() => eco('npm', { introduced: '0' }, { fixed: '0.0.0-0' }), /no version/)
+  assert.throws(() => fromOsv({ package: { ecosystem: 'npm' }, ranges: {} }), /ranges is a list/)
+  assert.throws(() => fromOsv({ package: { ecosystem: 'npm' }, versions: '1.0.0' }), /versions is a list/)
+  // maven: 1 < 1.a < 1a1 < 1 cannot be ordered.
+  assert.throws(() => fromOsv({ ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '1' }, { fixed: '1a1' }] }], versions: ['1.a'] }, { type: 'maven' }), /ordered consistently/)
+  const start = performance.now()
+  fromOsv({ versions: Array.from({ length: 2000 }, (_, i) => `1.${i}`) }, { type: 'conan' })
+  assert.ok(performance.now() - start < 3000)
+})

@@ -118,8 +118,9 @@ function osvReference (type, affected, v) {
     const limits = range.events.filter((e) => 'limit' in e)
     if (limits.length > 0 && !limits.some((e) => e.limit === '*' || compareVersions(type, v, e.limit) < 0)) continue
     const key = (e) => Object.values(e)[0]
+    const low = (e) => e.introduced === '0' // only an introduced "0" is the lowest version
     const events = range.events.filter((e) => !('limit' in e)).sort((a, b) =>
-      key(a) === '0' || key(b) === '0' ? (key(a) === '0' ? 0 : 1) - (key(b) === '0' ? 0 : 1) : compareVersions(type, key(a), key(b)))
+      low(a) || low(b) ? (low(a) ? 0 : 1) - (low(b) ? 0 : 1) : compareVersions(type, key(a), key(b)))
     let vulnerable = false
     for (const e of events) {
       if ('introduced' in e && (e.introduced === '0' || compareVersions(type, v, e.introduced) >= 0)) vulnerable = true
@@ -134,12 +135,12 @@ function osvReference (type, affected, v) {
 test('fromOsv agrees with the OSV evaluation algorithm', () => {
   const pools = {
     npm: ['0.9.0', '1.0.0-rc.1', '1.0.0', '1.0.1', '1.2.0', '1.5.0', '2.0.0-beta', '2.0.0', '2.1.3', '3.0.0'],
-    pypi: ['0.9', '1.0rc1', '1.0', '1.0.0', '1.0.post1', '1.1.dev0', '1.1', '1.5', '2.0', '2!0.1']
+    pypi: ['0', '0.9', '1.0rc1', '1.0', '1.0.0', '1.0.post1', '1.1.dev0', '1.1', '1.5', '2.0', '2!0.1']
   }
   for (const [type, pool] of Object.entries(pools)) {
     const version = fc.constantFrom(...pool)
     const event = fc.oneof(
-      version.map((v) => ({ introduced: v })), fc.constant({ introduced: '0' }),
+      version.map((v) => ({ introduced: v })), fc.constant({ introduced: '0' }), fc.constant({ fixed: '0' }),
       version.map((v) => ({ fixed: v })), version.map((v) => ({ last_affected: v })),
       version.map((v) => ({ limit: v })), fc.constant({ limit: '*' })
     )

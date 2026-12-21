@@ -67,10 +67,22 @@ function compareConan (x: ConanVersion, y: ConanVersion): number {
   return main || compareOptional(x.build, y.build)
 }
 
+const cache = new Map<string, ConanVersion>()
+
+function parsed (version: string): ConanVersion {
+  let result = cache.get(version)
+  if (result === undefined) {
+    result = parseConan(version)
+    if (cache.size > 10000) cache.clear()
+    cache.set(version, result)
+  }
+  return result
+}
+
 export const conan: VersionScheme = {
   name: 'conan',
   validate (version) {
     if (version === '') throw new VersError('an empty Conan version')
   },
-  compare: (a, b) => compareConan(parseConan(a), parseConan(b))
+  compare: (a, b) => compareConan(parsed(a), parsed(b))
 }

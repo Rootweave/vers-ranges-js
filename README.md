@@ -229,9 +229,12 @@ are rejected too.
 marks as affected, as the schema's evaluation algorithm defines them: per
 range, the events are sorted by the ecosystem's version ordering;
 `introduced` starts an affected interval (`"0"`: from the lowest version),
-`fixed` ends it before that version and `last_affected` after it; a range with
-`limit` events only covers versions below the highest limit (`"*"`: none).
-The ranges and the `versions` list are joined and merged.
+`fixed` ends it before that version and `last_affected` after it (only an
+`introduced` `"0"` is special; elsewhere `"0"` is a version); a range with
+`limit` events only covers versions below one of them (`"*"`: no limit). The
+ranges and the `versions` list are joined and merged. An entry that marks no
+version as affected (`introduced` and `fixed` at the same version, a limit
+below every interval, nothing but skipped GIT ranges) throws `VersError`.
 
 | OSV ecosystem | VERS type |
 |---|---|
@@ -246,11 +249,21 @@ For other ecosystems, pass a supported type: `fromOsv(affected, { type: 'npm' })
 (for the SEMVER ranges of any ecosystem, `type: 'npm'` gives SemVer
 ordering). Versions must be valid for
 the type, so an OSV entry with an invalid version (`"13.0"` in an npm entry)
-throws `VersError`. GIT ranges (commit hashes) cannot be expressed as VERS:
+throws `VersError`; so does a `versions` list with git tags in place of
+versions (`v4.49.0-AyaVision` in a PyPI entry), which happens in real records.
+GIT ranges (commit hashes) cannot be expressed as VERS:
 they are skipped when the entry has a `versions` list, in which OSV databases
 enumerate the versions such a range covers, and throw otherwise unless
 `ignoreGit: true` is passed. A version in `versions` that the ranges do not
 cover is still affected, as the algorithm says.
+
+For maven, conan and alpm, whose orderings are not transitive (see
+[notes](#notes-and-limitations)), an entry whose versions cannot be put in one
+consistent order throws; checking this is quadratic in the number of versions
+(about 0.1 s for 1,000, 3 s for 8,000). A version tested with `contains()`
+that forms such a cycle with the versions of the range (maven `1a1` against
+`1` and `1.a`) can still get an answer that differs from evaluating the OSV
+events one by one, as it can for any VERS of these types.
 
 `scripts/check-osv/check.mjs` repeats the check against real records:
 query results of `https://api.osv.dev/v1/query` saved as

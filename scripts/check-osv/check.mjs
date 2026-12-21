@@ -18,7 +18,8 @@ function reference (affected, type, v) {
     if (limits.length && !limits.some((e) => e.limit === '*' || compareVersions(type, v, e.limit) < 0)) continue
     const evs = range.events.filter((e) => !('limit' in e))
     const key = (e) => Object.values(e)[0]
-    evs.sort((a, b) => key(a) === '0' || key(b) === '0' ? (key(a) === '0' ? 0 : 1) - (key(b) === '0' ? 0 : 1) : compareVersions(type, key(a), key(b)))
+    const low = (e) => e.introduced === '0' // only an introduced "0" is the lowest version
+    evs.sort((a, b) => low(a) || low(b) ? (low(a) ? 0 : 1) - (low(b) ? 0 : 1) : compareVersions(type, key(a), key(b)))
     let vulnerable = false
     for (const e of evs) {
       if ('introduced' in e && (e.introduced === '0' || compareVersions(type, v, e.introduced) >= 0)) vulnerable = true

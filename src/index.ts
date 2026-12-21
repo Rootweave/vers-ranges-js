@@ -389,10 +389,32 @@ export function fromOsv (affected: OsvAffected, options?: OsvOptions): Vers {
     if (type === undefined) throw new VersError(`no VERS type for the OSV ecosystem ${JSON.stringify(ecosystem)}; pass options.type`)
   }
   const scheme = schemeFor(type)
-  return fromIntervals(type, osvIntervals(affected, scheme.compare, (v) => {
-    checkCharacters(v)
-    scheme.validate(v)
-  }, options?.ignoreGit === true))
+  let intervals = osvIntervals(affected, {
+    compare: scheme.compare,
+    validate: (v) => {
+      checkCharacters(v)
+      scheme.validate(v)
+    },
+    checkOrder: NOT_TRANSITIVE.has(type)
+      ? (versions) => {
+          const sorted = [...versions].sort(scheme.compare)
+          for (let i = 0; i < sorted.length; i++) {
+            for (let j = i + 1; j < sorted.length; j++) {
+              if (scheme.compare(sorted[i] as string, sorted[j] as string) > 0) {
+                throw new VersError(`the ${type} versions ${JSON.stringify(sorted[i])} and ${JSON.stringify(sorted[j])} of the OSV entry cannot be ordered consistently with the others`)
+              }
+            }
+          }
+        }
+      : undefined,
+    ignoreGit: options?.ignoreGit === true
+  })
+  if (type === 'npm') {
+    // <0.0.0-0 (fixed "0.0.0-0") contains no SemVer version.
+    intervals = intervals.filter((i) => !(i.lo === undefined && i.hi !== undefined && !i.hiInclusive && scheme.compare(i.hi, '0.0.0-0') === 0))
+    if (intervals.length === 0) throw new VersError('the OSV entry marks no version as affected')
+  }
+  return fromIntervals(type, intervals)
 }
 
 /** A VERS for merged, sorted, non-empty intervals. */
