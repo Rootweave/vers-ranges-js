@@ -5,7 +5,13 @@ import { VersError, getScheme } from '../../dist/index.js'
 
 const N = Number(process.argv[2] ?? 3000)
 let seed = Number(process.argv[3] ?? 1)
-const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+// mulberry32: a 32-bit generator in exact integer arithmetic (a float LCG loses precision and can cycle early).
+const rnd = () => {
+  seed = (seed + 0x6D2B79F5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 const pick = (list) => list[Math.floor(rnd() * list.length)]
 const tokens = ['0', '1', '2', '10', '01', '00', '.', '~', '+', '-', ':', 'a', 'b', 'z', 'A', 'rc', 'dfsg', 'ubuntu', 'deb', '_', '1.0', '2:']
 const gen = () => Array.from({ length: 1 + Math.floor(rnd() * 7) }, () => pick(tokens)).join('')

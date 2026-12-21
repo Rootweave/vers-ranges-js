@@ -12,7 +12,13 @@ import { fromNative, VersError } from '../../dist/index.js'
 
 const N = Number(process.argv[2] ?? 20000)
 let seed = Number(process.argv[3] ?? 1)
-const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+// mulberry32: a 32-bit generator in exact integer arithmetic (a float LCG loses precision and can cycle early).
+const rnd = () => {
+  seed = (seed + 0x6D2B79F5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 const pick = (list) => list[Math.floor(rnd() * list.length)]
 const num = () => pick(['0', '0', '1', '1', '2', '3'])
 const pre = () => (rnd() < 0.15 ? pick(['-0', '-alpha', '-beta.1', '-rc.2']) : '')
@@ -37,6 +43,15 @@ function set () {
 const range = () => Array.from({ length: 1 + Math.floor(rnd() * 3) }, set).join(pick([' || ', '||', ' ||  ']))
 const version = (withPre) => `${num()}.${num()}.${num()}${withPre ? pick(['-0', '-alpha', '-beta.1', '-rc.2']) : ''}`
 
+// Whether a pre-release v meets a bound that node-semver writes as release-0 (found in its own desugared
+// range; node-semver drops >=0.0.0-0, the minimum, so pre-releases of 0.0.0 count too).
+function zeroBound (r, v) {
+  if (!v.includes('-')) return false
+  const release = v.split('-')[0]
+  const desugared = semver.validRange(r, { includePrerelease: true }) ?? ''
+  return release === '0.0.0' || desugared.split(/[\s|]+/).some((c) => c === `<${release}-0` || c === `>=${release}-0`)
+}
+
 const mismatches = []
 let known = 0
 let checks = 0
@@ -56,7 +71,10 @@ for (let i = 0; i < N; i++) {
       for (let j = 0; j < 30; j++) {
         const v = version(rnd() < 0.5)
         checks++
-        if (semver.satisfies(v, r, { includePrerelease: true })) mismatches.push({ r, v, ours: 'empty', theirs: true })
+        if (semver.satisfies(v, r, { includePrerelease: true })) {
+          if (zeroBound(r, v)) known++
+          else mismatches.push({ r, v, ours: 'empty', theirs: true })
+        }
       }
     } else if (theirsValid) {
       validity++
@@ -79,10 +97,7 @@ for (let i = 0; i < N; i++) {
     const release = v.split('-')[0]
     // node-semver's -0 bounds: an exclusive upper bound X.Y.Z-0 (always), and with includePrerelease an
     // inclusive lower bound X.Y.Z-0 for partials, x-ranges, ~ and ^. Both only concern pre-releases of X.Y.Z.
-    // Identified in node-semver's own desugared range: a bound written as release-0.
-    const desugared = semver.validRange(r, { includePrerelease: true }) ?? ''
-    const zeroBound = release === '0.0.0' || desugared.split(/[\s|]+/).some((c) => c === `<${release}-0` || c === `>=${release}-0`)  // node-semver drops >=0.0.0-0 (the minimum)
-    if (withPre && zeroBound) known++
+    if (withPre && zeroBound(r, v)) known++
     else mismatches.push({ r, v, ours, theirs, vers: vers.toString() })
   }
 }
