@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import * as fc from 'fast-check'
 
-import { Vers, VersError, compareVersions, contains, normalize, parse, supportedTypes } from '../dist/index.js'
+import { Vers, VersError, compareVersions, contains, fromNative, normalize, parse, supportedTypes } from '../dist/index.js'
 
 const versionsFor = {
   npm: fc.tuple(fc.nat(5), fc.nat(5), fc.nat(5), fc.option(fc.constantFrom('alpha', 'beta.1', 'rc.2', '1', 'x-y'))).map(([a, b, c, p]) => `${a}.${b}.${c}${p ? '-' + p : ''}`),
@@ -82,5 +82,31 @@ test('parse only throws VersError or TypeError', () => {
     } catch (error) {
       if (!(error instanceof VersError)) throw error
     }
+  }), { numRuns: 3000 })
+})
+
+test('fromNative(npm) gives a valid canonical VERS or throws VersError', () => {
+  const num = fc.constantFrom('0', '1', '2', '10')
+  const xr = fc.oneof(num, fc.constantFrom('x', 'X', '*'))
+  const partial = fc.oneof(
+    xr,
+    fc.tuple(xr, xr).map(([a, b]) => `${a}.${b}`),
+    fc.tuple(fc.constantFrom('', 'v'), num, num, num, fc.constantFrom('', '-0', '-beta.1', '+b')).map(([v, a, b, c, p]) => `${v}${a}.${b}.${c}${p}`)
+  )
+  const comparator = fc.tuple(fc.constantFrom('', '=', '<', '<=', '>', '>=', '~', '~>', '^'), fc.constantFrom('', ' '), partial).map((parts) => parts.join(''))
+  const set = fc.oneof(
+    fc.array(comparator, { minLength: 1, maxLength: 3 }).map((list) => list.join(' ')),
+    fc.tuple(partial, partial).map(([a, b]) => `${a} - ${b}`)
+  )
+  const range = fc.array(set, { minLength: 1, maxLength: 4 }).map((sets) => sets.join(' || '))
+  fc.assert(fc.property(range, (r) => {
+    let vers
+    try {
+      vers = fromNative('npm', r)
+    } catch (error) {
+      if (error instanceof VersError) return
+      throw error
+    }
+    assert.equal(parse(vers.toString()).toString(), vers.toString())
   }), { numRuns: 3000 })
 })

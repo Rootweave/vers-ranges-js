@@ -344,7 +344,8 @@ export function nativeTypes (): string[] {
 
 /**
  * Converts a range in an ecosystem's own notation to a VERS, for example the npm range
- * `^1.2.3 || >=2.0.0 <2.1.0` to `vers:npm/>=1.2.3|<2.0.0|>=2.0.0|<2.1.0`... merged where intervals meet.
+ * `^1.2.3 || >=2.0.0 <2.1.0` to `vers:npm/>=1.2.3|<2.1.0` (alternatives that overlap or meet are merged).
+ * Throws VersError for an invalid range, one that matches no version, or a type not in {@link nativeTypes}.
  */
 export function fromNative (type: string, range: string): Vers {
   const convert = Object.hasOwn(NATIVE, type) ? NATIVE[type] : undefined

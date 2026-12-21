@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { VersError, compareVersions, contains, getScheme, normalize, parse, supportedTypes } from '../dist/index.js'
+import { VersError, compareVersions, contains, fromNative, getScheme, nativeTypes, normalize, parse, supportedTypes } from '../dist/index.js'
 
 const dir = fileURLToPath(new URL('./spec', import.meta.url))
 
@@ -13,12 +13,13 @@ export function cases () {
 }
 
 const supported = new Set(supportedTypes())
+const native = new Set(nativeTypes())
 
 /** 'pass' | 'fail' | 'unsupported', with the observed value. */
 export function run (c) {
   const input = c.input
   const type = typeof input === 'string' ? input.split(':')[1]?.split('/')[0] : (input.input_scheme ?? input.input_type ?? input.scheme ?? input.vers?.split(':')[1]?.split('/')[0])
-  if (c.test_type === 'from_native' || !supported.has(type)) return { status: 'unsupported' }
+  if (c.test_type === 'from_native' ? !native.has(type) : !supported.has(type)) return { status: 'unsupported' }
   let got
   let failed = false
   try {
@@ -34,6 +35,9 @@ export function run (c) {
         break
       case 'parse':
         got = c.test_group === 'required' ? parse(input).toJSON() : normalize(input).toJSON()
+        break
+      case 'from_native':
+        got = fromNative(type, input.native_range).toString()
         break
       case 'validate':
         got = (c.test_group === 'required' ? parse(input) : normalize(input)).toString()

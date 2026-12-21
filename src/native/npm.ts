@@ -20,8 +20,9 @@ const XR = `${NUM}|[xX*]`
 const IDENT = '(?:0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
 const PRE = `(?:-(${IDENT}(?:\\.${IDENT})*))`
 const BUILD = '(?:\\+[0-9a-zA-Z-]+(?:\\.[0-9a-zA-Z-]+)*)'
-// A partial version: 1, 1.2, 1.2.3, 1.x, 1.2.*, with an optional pre-release and build on full versions.
-const PARTIAL = `[v=]*(${XR})(?:\\.(${XR})(?:\\.(${XR})${PRE}?${BUILD}?)?)?`
+// A partial version: 1, 1.2, 1.2.3, 1.x, 1.2.*, with an optional pre-release and build on full versions,
+// and an optional leading 'v' (node-semver accepts it; its documented grammar does not have it).
+const PARTIAL = `v?(${XR})(?:\\.(${XR})(?:\\.(${XR})${PRE}?${BUILD}?)?)?`
 const COMPARATOR_RE = new RegExp(`^(~>?|\\^|<=|>=|<|>|=)?${PARTIAL}$`)
 const HYPHEN_RE = new RegExp(`^${PARTIAL}\\s+-\\s+${PARTIAL}$`)
 
@@ -35,9 +36,15 @@ interface Partial {
 const isX = (part: string | undefined): boolean => part === undefined || part === 'x' || part === 'X' || part === '*'
 const inc = (n: string): string => (BigInt(n) + 1n).toString()
 
-function partial (m: RegExpExecArray, offset: number): Partial {
+function partial (m: RegExpExecArray, offset: number, strictWildcards = false): Partial {
   const [major, minor, patch, pre] = [m[offset], m[offset + 1], m[offset + 2], m[offset + 3]]
-  // As in node-semver, everything after a wildcard is a wildcard too.
+  // As in node-semver: everything after a wildcard counts as a wildcard (a pre-release after one is ignored),
+  // but in a primitive or bare version (not after ~ or ^, nor in a hyphen range) a number cannot follow one.
+  const parts = [major, minor, patch].filter((part) => part !== undefined)
+  const firstX = parts.findIndex((part) => isX(part))
+  if (strictWildcards && firstX !== -1 && parts.slice(firstX).some((part) => !isX(part))) {
+    throw new VersError(`a number follows a wildcard in ${JSON.stringify(m[0])}`)
+  }
   if (isX(major)) return {}
   if (isX(minor)) return { major }
   if (isX(patch)) return { major, minor }
@@ -159,7 +166,8 @@ export function npmRangeIntervals (range: string): Interval[] {
       for (const token of set.replace(/(~>?|\^|<=|>=|<|>|=)\s+/g, '$1').split(/\s+/)) {
         const m = COMPARATOR_RE.exec(token)
         if (m === null) throw new VersError(`invalid npm range comparator ${JSON.stringify(token)} in ${JSON.stringify(range)}`)
-        const c = comparatorInterval(m[1] ?? '', partial(m, 2))
+        const op = m[1] ?? ''
+        const c = comparatorInterval(op, partial(m, 2, !op.startsWith('~') && op !== '^'))
         interval = c === null || interval === null ? null : intersect(interval, c)
       }
     }

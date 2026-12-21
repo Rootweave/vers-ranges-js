@@ -4,7 +4,8 @@
 specifiers for JavaScript and TypeScript: parse, validate, normalize and
 test whether a version is inside a range, with the version ordering of npm,
 PyPI, Maven, NuGet, Conan, OpenSSL, Alpine (apk), Gentoo, Arch Linux (alpm),
-and the generic intdot, lexicographic and datetime types.
+and the generic intdot, lexicographic and datetime types; and conversion of
+npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) to VERS.
 
 A VERS such as `vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4` describes a set of
 versions in one notation for every ecosystem. CycloneDX (1.5 and later) uses
@@ -23,6 +24,10 @@ orderings and the containment algorithm of the specification.
   the maven, nuget, conan, gentoo, apk and alpm orderings match `univers` (the
   Python reference) on 20,000 random pairs each, and PyPI containment matches
   univers on 25,000 random checks apart from one documented case.
+- npm range conversion follows node-semver: 0 containment differences on
+  570,000 random checks (pre-release bounds aside, see
+  [npm ranges](#converting-npm-ranges)), and every result is a valid,
+  canonical VERS with overlapping alternatives merged.
 - Strict parsing as the specification requires (sorted, unique, valid
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
@@ -41,7 +46,7 @@ npm install @rootweave/vers-ranges
 ## Use
 
 ```js
-import { contains, parse, normalize, compareVersions } from '@rootweave/vers-ranges'
+import { contains, parse, normalize, compareVersions, fromNative } from '@rootweave/vers-ranges'
 
 contains('vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4', '2.0.3') // true
 contains('vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4', '2.0.0-rc.1') // false: a pre-release sorts first
@@ -55,6 +60,8 @@ range.contains('1.1.0') // true
 
 normalize('vers:npm/<2.0.0|>=1.0.0').toString() // 'vers:npm/>=1.0.0|<2.0.0'
 compareVersions('nuget', '1.0.0-BETA', '1.0.0-beta.2') // -1
+
+fromNative('npm', '^1.2.3 || 2.x').toString() // 'vers:npm/>=1.2.3|<3.0.0'
 ```
 
 ## API
@@ -87,6 +94,10 @@ compareVersions('nuget', '1.0.0-BETA', '1.0.0-beta.2') // -1
   `toString()` (canonical string), `toJSON()` (`{ type, constraints:
   [[comparator, version], ...] }`, the format of the test suite) and
   `contains(version)`.
+- `fromNative(type, range) -> Vers`: converts a range in the ecosystem's own
+  notation; `nativeTypes()` lists the supported types (so far `npm`, see
+  [below](#converting-npm-ranges)). Throws `VersError` for an invalid range or
+  one that matches no version (`1.1.2 1.2.2`).
 - `compareVersions(type, a, b) -> -1 | 0 | 1`, `supportedTypes()` and
   `getScheme(type)` (the `{ name, validate, compare, normalize? }` scheme
   object).
@@ -124,7 +135,7 @@ A library scores 0 on test types it does not implement. Measured on
 
 | Library | Version | parse | validate | comparison | equality | containment | from_native |
 |---|---|---:|---:|---:|---:|---:|---:|
-| @rootweave/vers-ranges | 0.1.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 0/737 |
+| @rootweave/vers-ranges | 0.2.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 480/737 |
 | @windlass/vers-js | 0.1.3 | 14/19 | 16/20 | 0/1765 | 0/166 | 0/14 | 0/737 |
 
 `@windlass/vers-js` validates syntax only: it has no version ordering, so it
@@ -134,8 +145,8 @@ implements CSAF's "vers-like" variant, not VERS, and was not scored. In
 Python, [univers](https://github.com/aboutcode-org/univers) is the reference
 implementation; it was used to cross-check containment.
 
-Converting native ranges (`^1.2.3 || >=2.0.0`, `>=1.0,<2.0`) to VERS
-(`from_native`, 737 cases) is not implemented yet.
+The 480 `from_native` cases are 480 of the 491 npm cases; native ranges of
+pypi, conan, nuget, openssl, nginx and gem (246 cases) are not converted yet.
 
 ## Deviations from the test suite
 
@@ -149,6 +160,45 @@ Converting native ranges (`^1.2.3 || >=2.0.0`, `>=1.0,<2.0`) to VERS
   version `1.0%2F0` is not a valid npm (SemVer) version. A VERS of a
   registered type is invalid if it breaks the type's rules (clause 5.3.2), so
   this package rejects it.
+
+- **11 of the 491 npm from_native cases** (recommended). Six expected
+  outputs are not valid VERS (clause 5.4): the suite joins the intervals of
+  each `||` alternative without merging them, as in `2.0.x || 2.1.x` ->
+  `vers:npm/>=2.0.0|<2.1.0|>=2.1.0|<2.2.0` (2.1.0 twice); this package returns
+  `vers:npm/>=2.0.0|<2.2.0`. Five contradict node-semver, which the npm type
+  definition references: `<= 1.0` (node-semver: `<1.1.0-0`, the suite:
+  `<=1.0.0`), `<=2.1 >=1.1`, `>= 2.2.x` (node-semver: `>=2.2.0`, the suite adds
+  `<2.3.0`), `>= 1.x`, and `2.1 || 2.6` (node-semver: `2.1` is `2.1.x`, the
+  suite: exactly `2.1.0`). The ids are listed in `test/spec.test.mjs`.
+
+## Converting npm ranges
+
+`fromNative('npm', range)` follows the grammar and meaning of node-semver
+ranges: `||` alternatives, space-separated comparators that must all hold,
+`<`, `<=`, `>`, `>=`, `=`, `~`, `~>`, `^`, x-ranges and partial versions
+(`1.2.x`, `1.2`, `*`, `''`), hyphen ranges (`1.2 - 2.3.4`), whitespace after
+an operator and a leading `v`. Build metadata is dropped, as node-semver
+ignores it. The alternatives become intervals, which are merged, so the
+result is always a valid VERS in canonical form.
+
+What VERS cannot express exactly:
+
+- npm excludes a pre-release from a range unless one of the comparators of
+  the same alternative has a pre-release on the same `major.minor.patch`
+  (`1.5.0-beta` does not satisfy `>=1.0.0 <2.0.0`). VERS orders versions
+  only; `vers:npm/>=1.0.0|<2.0.0` contains `1.5.0-beta`. This package
+  converts the range as if npm's `includePrerelease` option were set.
+- node-semver writes the exclusive upper bound of `^`, `~`, x-ranges and
+  partials as `X.Y.Z-0` (`^1.2.3` is `>=1.2.3 <2.0.0-0`), and with
+  `includePrerelease` their lower bound as well. This package writes `X.Y.Z`
+  (`vers:npm/>=1.2.3|<2.0.0`), as the VERS test suite and vulnerability
+  databases do; the two differ only for pre-releases of `X.Y.Z` itself
+  (`2.0.0-rc.1`).
+- Numbers above 2^53 - 1, which node-semver rejects, are accepted.
+
+`scripts/differential-npm/native.mjs` compares the conversion with
+node-semver on random ranges and versions; ranges that node-semver rejects
+are rejected too.
 
 ## Notes and limitations
 

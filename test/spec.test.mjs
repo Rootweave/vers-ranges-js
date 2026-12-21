@@ -4,12 +4,26 @@ import { test } from 'node:test'
 
 import { cases, run } from './score.mjs'
 
-// Required cases where the suite contradicts the normative text (documented in the README).
+// Cases where the suite contradicts the normative text or node-semver (documented in the README).
 const DEVIATIONS = new Set([
   'pypi_range_validate#2', // '>' followed by '>=' breaks the 5.4 alternation rule
   'pypi_range_validate#3', // a duplicate version (5.4: "Tools shall report an error for duplicated versions")
   'pypi_range_validate#4', // '>' followed by '>=' again
-  'vers_canonical_parse#10' // "1.0%2F0" is not a valid npm (SemVer) version
+  'vers_canonical_parse#10', // "1.0%2F0" is not a valid npm (SemVer) version
+  // Recommended npm from_native cases whose expected output is not a valid VERS (5.4): the suite concatenates
+  // the intervals of each '||' alternative instead of merging them, leaving duplicates or broken alternation.
+  'npm_range_from_native#165',
+  'npm_range_from_native#174',
+  'npm_range_from_native#187',
+  'npm_range_from_native#188',
+  'npm_range_from_native#329',
+  'npm_range_from_native#463',
+  // ... and those whose expected output contradicts node-semver, which the npm type definition references:
+  'npm_range_from_native#54', // '<= 1.0' is <1.1.0-0 in node-semver, not <=1.0.0
+  'npm_range_from_native#173', // '>= 2.2.x' is >=2.2.0 (no upper bound)
+  'npm_range_from_native#252', // '>= 1.x' is >=1.0.0
+  'npm_range_from_native#482', // '2.1' is 2.1.x (>=2.1.0 <2.2.0-0), not =2.1.0
+  'npm_range_from_native#484' // '<=2.1' is <2.2.0-0
 ])
 
 const all = cases()

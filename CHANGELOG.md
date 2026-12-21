@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- `fromNative('npm', range)` converts npm (node-semver) ranges to VERS, with
+  alternatives merged into canonical form; `nativeTypes()`. Passes 480 of the
+  491 npm `from_native` cases of the suite; the 11 others are invalid VERS or
+  contradict node-semver (see README). Compared with node-semver on 570,000
+  random checks.
+
 ## 0.1.0
 
 First release.

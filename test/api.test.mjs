@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { Vers, VersError, compareVersions, contains, getScheme, isValid, normalize, parse, supportedTypes } from '../dist/index.js'
+import { Vers, VersError, compareVersions, contains, fromNative, getScheme, isValid, nativeTypes, normalize, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
   assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi'])
@@ -188,4 +188,54 @@ test('Vers cannot be constructed or schemes changed from outside', () => {
 test('pypi ignores surrounding spaces like packaging', () => {
   assert.equal(contains('vers:pypi/%201.0', '1.0'), true)
   assert.equal(compareVersions('pypi', '1.0 ', '1.0'), 0)
+})
+
+test('fromNative: npm ranges', () => {
+  assert.deepEqual(nativeTypes(), ['npm'])
+  const table = {
+    '^1.2.3': 'vers:npm/>=1.2.3|<2.0.0',
+    '^0.2.3': 'vers:npm/>=0.2.3|<0.3.0',
+    '^0.0.3': 'vers:npm/>=0.0.3|<0.0.4',
+    '^1.2.x': 'vers:npm/>=1.2.0|<2.0.0',
+    '^0.0.x': 'vers:npm/>=0.0.0|<0.1.0',
+    '~1.2.3': 'vers:npm/>=1.2.3|<1.3.0',
+    '~1': 'vers:npm/>=1.0.0|<2.0.0',
+    '~>1.2': 'vers:npm/>=1.2.0|<1.3.0',
+    '1.2.x': 'vers:npm/>=1.2.0|<1.3.0',
+    '1.2': 'vers:npm/>=1.2.0|<1.3.0',
+    '*': 'vers:npm/*',
+    '': 'vers:npm/*',
+    '1.2.3': 'vers:npm/1.2.3',
+    'v1.2.3': 'vers:npm/1.2.3',
+    '=1.2.3+build.5': 'vers:npm/1.2.3',
+    '>1.2': 'vers:npm/>=1.3.0',
+    '<=1.2': 'vers:npm/<1.3.0',
+    '<1.2': 'vers:npm/<1.2.0',
+    '>= 1.2.3 < 2': 'vers:npm/>=1.2.3|<2.0.0',
+    '1.2.3 - 2.3.4': 'vers:npm/>=1.2.3|<=2.3.4',
+    '1.2 - 2.3': 'vers:npm/>=1.2.0|<2.4.0',
+    '* - 2': 'vers:npm/<3.0.0',
+    '1.0.0 || 1.0.0 - 1.5.0 || >=1.4.0 <1.6.0': 'vers:npm/>=1.0.0|<1.6.0',
+    '<1.0.0 || >=1.0.0': 'vers:npm/*',
+    '2.0.x || 2.1.x': 'vers:npm/>=2.0.0|<2.2.0',
+    '1.0.0 || >1.0.0 <2.0.0': 'vers:npm/>=1.0.0|<2.0.0',
+    '1.0.0 || 3.0.0 || >=2.0.0 <2.5.0': 'vers:npm/1.0.0|>=2.0.0|<2.5.0|3.0.0',
+    '>=1.0.0-beta.2 <1.0.0': 'vers:npm/>=1.0.0-beta.2|<1.0.0'
+  }
+  for (const [range, expected] of Object.entries(table)) {
+    const vers = fromNative('npm', range)
+    assert.equal(vers.toString(), expected, range)
+    assert.equal(parse(expected).toString(), expected)
+  }
+})
+
+test('fromNative: invalid and unsatisfiable npm ranges', () => {
+  for (const range of ['01.2.3', '1.2.3.4', 'latest', 'V1.2.3', '=>1.2.3', '1.x.3', '1.2.3 -2.0.0', '1.2.3-01', 'x'.repeat(5000)]) {
+    assert.throws(() => fromNative('npm', range), VersError, range)
+  }
+  assert.throws(() => fromNative('npm', '1.1.2 1.2.2'), /matches no version/)
+  assert.throws(() => fromNative('npm', '>1.2.3 <1.2.3'), /matches no version/)
+  assert.throws(() => fromNative('npm', '<*'), /matches no version/)
+  assert.throws(() => fromNative('pypi', '>=1.0'), /not supported/)
+  assert.throws(() => fromNative('npm', 5), TypeError)
 })
