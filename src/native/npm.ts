@@ -116,8 +116,12 @@ function compareHi (a: Interval, b: Interval): number {
   return compareSemver(a.hi, b.hi) || (a.hiInclusive === b.hiInclusive ? 0 : a.hiInclusive ? 1 : -1)
 }
 
+// The lowest SemVer version; node-semver writes "matches nothing" as <0.0.0-0.
+const MIN = '0.0.0-0'
+
 function isEmpty (i: Interval): boolean {
-  if (i.lo === undefined || i.hi === undefined) return false
+  if (i.lo === undefined) return i.hi !== undefined && !i.hiInclusive && compareSemver(i.hi, MIN) === 0
+  if (i.hi === undefined) return false
   const c = compareSemver(i.lo, i.hi)
   return c > 0 || (c === 0 && !(i.loInclusive && i.hiInclusive))
 }
@@ -156,20 +160,25 @@ export function npmRangeIntervals (range: string): Interval[] {
   if (range.length > 4096) throw new VersError('the npm range is longer than 4096 characters')
   const sets: Interval[] = []
   for (const raw of range.split('||')) {
-    const set = raw.trim()
+    // node-semver ignores build metadata anywhere in a range (1.2+build is 1.2).
+    const set = raw.replace(/\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*/g, '').trim()
     let interval: Interval | null = ALL
     const hyphen = HYPHEN_RE.exec(set)
     if (hyphen !== null) {
       interval = hyphenInterval(partial(hyphen, 1), partial(hyphen, 5))
     } else if (set !== '') {
       // node-semver allows whitespace between an operator and its version: `>= 1.2.3`.
-      for (const token of set.replace(/(~>?|\^|<=|>=|<|>|=)\s+/g, '$1').split(/\s+/)) {
+      // Only when a version follows: '> = 1.2.3' is not '>=1.2.3' (node-semver rejects it too).
+      for (const token of set.replace(/(~>?|\^|<=|>=|<|>|=)\s+(?=v?[0-9xX*])/g, '$1').split(/\s+/)) {
         const m = COMPARATOR_RE.exec(token)
         if (m === null) throw new VersError(`invalid npm range comparator ${JSON.stringify(token)} in ${JSON.stringify(range)}`)
         const op = m[1] ?? ''
         const c = comparatorInterval(op, partial(m, 2, !op.startsWith('~') && op !== '^'))
         interval = c === null || interval === null ? null : intersect(interval, c)
       }
+    }
+    if (interval !== null && interval.lo !== undefined && interval.loInclusive && compareSemver(interval.lo, MIN) === 0) {
+      interval = { ...interval, lo: undefined, loInclusive: false } // >=0.0.0-0 has no lower bound
     }
     if (interval !== null && !isEmpty(interval)) sets.push(interval)
   }

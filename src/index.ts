@@ -355,13 +355,20 @@ export function fromNative (type: string, range: string): Vers {
   if (intervals.length === 1 && first !== undefined && first.lo === undefined && first.hi === undefined) {
     return Vers.from(type, [{ comparator: '*', version: '' }])
   }
+  const scheme = schemeFor(type)
   const constraints: Constraint[] = []
   for (const i of intervals) {
     if (i.lo !== undefined && i.lo === i.hi) {
       constraints.push({ comparator: '=', version: i.lo })
       continue
     }
-    if (i.lo !== undefined) constraints.push({ comparator: i.loInclusive ? '>=' : '>', version: i.lo })
+    const last = constraints[constraints.length - 1]
+    if (i.lo !== undefined && last !== undefined && last.comparator === '<' && !i.loInclusive && scheme.compare(last.version, i.lo) === 0) {
+      // <V followed by >V: everything around one version, which VERS writes as !=V.
+      constraints[constraints.length - 1] = { comparator: '!=', version: i.lo }
+    } else if (i.lo !== undefined) {
+      constraints.push({ comparator: i.loInclusive ? '>=' : '>', version: i.lo })
+    }
     if (i.hi !== undefined) constraints.push({ comparator: i.hiInclusive ? '<=' : '<', version: i.hi })
   }
   return Vers.from(type, constraints)

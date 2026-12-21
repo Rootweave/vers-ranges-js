@@ -179,7 +179,9 @@ ranges: `||` alternatives, space-separated comparators that must all hold,
 (`1.2.x`, `1.2`, `*`, `''`), hyphen ranges (`1.2 - 2.3.4`), whitespace after
 an operator and a leading `v`. Build metadata is dropped, as node-semver
 ignores it. The alternatives become intervals, which are merged, so the
-result is always a valid VERS in canonical form.
+result is always a valid VERS in canonical form; two intervals around a
+single version become `!=` (`<1.0.0 || >1.0.0` is `vers:npm/!=1.0.0`). A
+range that matches no version (`1.1.2 1.2.2`, `<0.0.0-0`) throws.
 
 What VERS cannot express exactly:
 
@@ -190,11 +192,16 @@ What VERS cannot express exactly:
   converts the range as if npm's `includePrerelease` option were set.
 - node-semver writes the exclusive upper bound of `^`, `~`, x-ranges and
   partials as `X.Y.Z-0` (`^1.2.3` is `>=1.2.3 <2.0.0-0`), and with
-  `includePrerelease` their lower bound as well. This package writes `X.Y.Z`
+  `includePrerelease` their lower bound and that of hyphen ranges as well. This package writes `X.Y.Z`
   (`vers:npm/>=1.2.3|<2.0.0`), as the VERS test suite and vulnerability
   databases do; the two differ only for pre-releases of `X.Y.Z` itself
   (`2.0.0-rc.1`).
-- Numbers above 2^53 - 1, which node-semver rejects, are accepted.
+- Numbers above 2^53 - 1, and versions or pre-release identifiers longer
+  than node-semver's limits (256 and 250 characters), are accepted; ranges
+  longer than 4096 characters are rejected.
+- Undocumented spellings that node-semver accepts are rejected: an extra `=`
+  before a version (`==2`, `^=3.0.0`, `~=1.1`, the last being `~1.1` to
+  node-semver) and a space between `<` and `=` (`< =1.2.3`).
 
 `scripts/differential-npm/native.mjs` compares the conversion with
 node-semver on random ranges and versions; ranges that node-semver rejects

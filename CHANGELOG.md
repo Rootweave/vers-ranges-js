@@ -6,7 +6,9 @@
   alternatives merged into canonical form; `nativeTypes()`. Passes 480 of the
   491 npm `from_native` cases of the suite; the 11 others are invalid VERS or
   contradict node-semver (see README). Compared with node-semver on 570,000
-  random checks.
+  random checks. Reviewed before release: ranges around one excluded version
+  (`<1.0.0 || >1.0.0`) give `!=`, build metadata after partial versions is
+  ignored, `<0.0.0-0` counts as matching nothing.
 
 ## 0.1.0
 

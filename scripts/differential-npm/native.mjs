@@ -5,8 +5,8 @@
 // Pre-release versions: compared with { includePrerelease: true }, because npm's rule that a pre-release only
 // matches a comparator set with a pre-release on the same [major, minor, patch] has no VERS equivalent. The one
 // expected differences: node-semver writes the exclusive upper bound of ^, ~, x-ranges and partials as X.Y.Z-0,
-// and with includePrerelease their lower bound as X.Y.Z-0 too; this package writes X.Y.Z (as the VERS test suite
-// does), so pre-releases of X.Y.Z itself differ.
+// and with includePrerelease the lower bound of those and of hyphen ranges as X.Y.Z-0 too; this package writes
+// X.Y.Z (as the VERS test suite does), so pre-releases of X.Y.Z itself differ.
 import semver from 'semver'
 import { fromNative, VersError } from '../../dist/index.js'
 
@@ -21,13 +21,16 @@ function partial () {
   const r = rnd()
   if (r < 0.15) return xr()
   if (r < 0.35) return `${xr()}.${xr()}`
-  return `${pick(['', '', '', 'v'])}${num()}.${num()}.${num()}${pre()}`
+  return `${pick(['', '', '', 'v'])}${num()}.${num()}.${num()}${pre()}${rnd() < 0.05 ? '+b.1' : ''}`
 }
 function comparator () {
   return pick(['', '', '=', '<', '<=', '>', '>=', '~', '~>', '^']) + pick(['', '', '', ' ']) + partial()
 }
 function set () {
   if (rnd() < 0.1) return `${partial()} - ${partial()}`
+  // Exclusive bounds that meet (<V || >V) and build metadata after partials.
+  if (rnd() < 0.05) return pick(['<', '>']) + `${num()}.${num()}.${num()}`
+  if (rnd() < 0.03) return `${xr()}.${xr()}+build`
   const n = 1 + Math.floor(rnd() * 3)
   return Array.from({ length: n }, comparator).join(' ')
 }
@@ -76,9 +79,10 @@ for (let i = 0; i < N; i++) {
     const release = v.split('-')[0]
     // node-semver's -0 bounds: an exclusive upper bound X.Y.Z-0 (always), and with includePrerelease an
     // inclusive lower bound X.Y.Z-0 for partials, x-ranges, ~ and ^. Both only concern pre-releases of X.Y.Z.
-    const upper = vers.constraints.some((c) => c.comparator === '<' && c.version === release)
-    const lower = vers.constraints.some((c) => c.comparator === '>=' && c.version === release)
-    if (withPre && ((ours && !theirs && upper) || (!ours && theirs && lower))) known++
+    // Identified in node-semver's own desugared range: a bound written as release-0.
+    const desugared = semver.validRange(r, { includePrerelease: true }) ?? ''
+    const zeroBound = release === '0.0.0' || desugared.split(/[\s|]+/).some((c) => c === `<${release}-0` || c === `>=${release}-0`)  // node-semver drops >=0.0.0-0 (the minimum)
+    if (withPre && zeroBound) known++
     else mismatches.push({ r, v, ours, theirs, vers: vers.toString() })
   }
 }

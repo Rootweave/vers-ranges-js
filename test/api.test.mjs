@@ -239,3 +239,25 @@ test('fromNative: invalid and unsatisfiable npm ranges', () => {
   assert.throws(() => fromNative('pypi', '>=1.0'), /not supported/)
   assert.throws(() => fromNative('npm', 5), TypeError)
 })
+
+test('fromNative: review findings (single excluded versions, build metadata, empty forms)', () => {
+  const table = {
+    '<1.0.0 || >1.0.0': 'vers:npm/!=1.0.0',
+    '>1.0.0 <2.0.0 || >2.0.0 <3.0.0': 'vers:npm/>1.0.0|!=2.0.0|<3.0.0',
+    '1 || >2.0.0': 'vers:npm/>=1.0.0|!=2.0.0',
+    '<1 || >1 <2 || >2': 'vers:npm/<1.0.0|>=3.0.0',
+    '1.2+build': 'vers:npm/>=1.2.0|<1.3.0',
+    '*+b': 'vers:npm/*',
+    '1.2.3+b - 2': 'vers:npm/>=1.2.3|<3.0.0',
+    '<0.0.0-0 || 1.2.3': 'vers:npm/1.2.3',
+    '>=0.0.0-0': 'vers:npm/*'
+  }
+  for (const [range, expected] of Object.entries(table)) {
+    assert.equal(fromNative('npm', range).toString(), expected, range)
+    assert.equal(parse(expected).toString(), expected)
+  }
+  assert.equal(contains(fromNative('npm', '<1.0.0 || >1.0.0'), '1.0.0'), false)
+  assert.equal(contains(fromNative('npm', '<1.0.0 || >1.0.0'), '1.0.1'), true)
+  assert.throws(() => fromNative('npm', '<0.0.0-0'), /matches no version/)
+  assert.throws(() => fromNative('npm', '> = 1.2.3'), VersError)
+})
