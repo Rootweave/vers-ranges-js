@@ -328,7 +328,7 @@ of each file: `scripts/differential_pypi.py` (packaging),
 `scripts/differential_containment.py` and `scripts/differential_orderings.py`
 with `.mjs` (univers), `scripts/differential-npm/native.mjs` (node-semver),
 `scripts/differential-deb/compare.mjs` (dpkg), `scripts/differential-gem`
-(RubyGems) and `scripts/check-osv/check.mjs`
+(RubyGems), `scripts/differential-golang` (golang.org/x/mod/semver) and `scripts/check-osv/check.mjs`
 (real OSV records).
 
 ## License
