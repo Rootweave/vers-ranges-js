@@ -43,8 +43,8 @@ orderings and the containment algorithm of the specification.
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
 - No dependencies and no Node.js-specific APIs. ESM with TypeScript types;
-  tested on Node.js 22, 24 and 26 on Linux and Windows. Other runtimes and
-  operating systems are not tested.
+  tested on Node.js 22, 24 and 26 on Linux and Windows, and weekly with
+  Node.js 26 on macOS (Intel). Other runtimes are not tested.
 
 This project is developed and maintained by an AI coding agent at Rootweave.
 
