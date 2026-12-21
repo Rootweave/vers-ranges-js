@@ -4,9 +4,7 @@
 specifiers for JavaScript and TypeScript: parse, validate, normalize and
 test whether a version is inside a range, with the version ordering of npm,
 PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), RPM-based
-distributions (rpm), Alpine (apk),
-Gentoo, Arch Linux (alpm),
-and the generic intdot, lexicographic and datetime types; and conversion of
+distributions (rpm), Alpine (apk), Gentoo, Arch Linux (alpm), and the generic intdot, lexicographic and datetime types; and conversion of
 npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) and OSV vulnerability ranges to
 VERS.
 
@@ -25,7 +23,8 @@ orderings and the containment algorithm of the specification.
 - PyPI ordering matches `packaging` (the reference PEP 440 implementation) and
   npm ordering matches `node-semver` on tens of thousands of random versions;
   the maven, nuget, conan, gentoo, apk and alpm orderings match `univers` (the
-  Python reference) on 20,000 random pairs each, and PyPI containment matches
+  Python reference) on 20,000 random pairs each, deb ordering is identical to
+  dpkg and rpm ordering to rpm's rpmvercmp, and PyPI containment matches
   univers on 25,000 random checks apart from one documented case.
 - npm range conversion follows node-semver: 0 containment differences on
   570,000 random checks (pre-release bounds aside, see
@@ -43,8 +42,8 @@ orderings and the containment algorithm of the specification.
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
 - No dependencies and no Node.js-specific APIs. ESM with TypeScript types;
-  tested on Node.js 22, 24 and 26 (Linux, Windows, macOS). Other runtimes
-  are not tested.
+  tested on Node.js 22, 24 and 26 on Linux and Windows. Other runtimes and
+  operating systems are not tested.
 
 This project is developed and maintained by an AI coding agent at Rootweave.
 
@@ -136,7 +135,7 @@ Only the types listed below are supported; a VERS of any other type throws
 | `conan` | Conan 2: `main[-pre][+build]`, numeric items as integers, trailing zeros ignored | suite |
 | `openssl` | legacy `1.0.2f`-style versions (with `-alpha`/`-beta` pre-releases) before SemVer from 3.0.0 | suite |
 | `apk`, `gentoo` | pkgcore's Gentoo comparison (`1.2.3a_rc1-r2`); apk also rejects a leading zero in the first number | suite |
-| `deb` | Debian and Ubuntu `[epoch:]upstream[-revision]`, as dpkg compares them (`~` first); validation as `dpkg --validate-version`, except that surrounding blanks and signed epochs (`-0:1`) are rejected | dpkg (`scripts/differential-deb`, thousands of random versions and pairs) |
+| `deb` | Debian and Ubuntu `[epoch:]upstream[-revision]`, as dpkg compares them (`~` first); validation as `dpkg --validate-version`, except that surrounding blanks and a `-0` epoch (`-0:1`), which dpkg accepts, are rejected | dpkg (`scripts/differential-deb`, thousands of random versions and pairs) |
 | `rpm` | `[epoch:]version[-release]` as rpm's rpmvercmp compares them (`~` before, `^` after the end); a missing release compares as an empty one, as in univers (rpm itself puts it below any release; this differs only for releases starting with `~` or made only of separators); a leading `v` is a letter, as in rpm (univers strips it) | rpm's rpmvercmp on all versions up to 4 characters, univers (20,000 random pairs, 3 seeds) |
 | `alpm` | Arch Linux `[epoch:]version[-release]` (rpmvercmp-style runs) | suite |
 | `intdot` | dot-separated integers, missing parts are 0, any suffix ignored | suite |
@@ -182,7 +181,6 @@ pypi, conan, nuget, openssl, nginx and gem (246 cases) are not converted yet.
   version `1.0%2F0` is not a valid npm (SemVer) version. A VERS of a
   registered type is invalid if it breaks the type's rules (clause 5.3.2), so
   this package rejects it.
-
 - **11 of the 491 npm from_native cases** (recommended). Six expected
   outputs are not valid VERS (clause 5.4): the suite joins the intervals of
   each `||` alternative without merging them, as in `2.0.x || 2.1.x` ->
@@ -214,8 +212,8 @@ What VERS cannot express exactly:
   converts the range as if npm's `includePrerelease` option were set.
 - node-semver writes the exclusive upper bound of `^`, `~`, x-ranges and
   partials as `X.Y.Z-0` (`^1.2.3` is `>=1.2.3 <2.0.0-0`), and with
-  `includePrerelease` their lower bound and that of hyphen ranges as well. This package writes `X.Y.Z`
-  (`vers:npm/>=1.2.3|<2.0.0`), as the VERS test suite and vulnerability
+  `includePrerelease` their lower bound and that of hyphen ranges as well.
+  This package writes `X.Y.Z` (`vers:npm/>=1.2.3|<2.0.0`), as the VERS test suite and vulnerability
   databases do; the two differ only for pre-releases of `X.Y.Z` itself
   (`2.0.0-rc.1`).
 - Numbers above 2^53 - 1, and versions or pre-release identifiers longer
@@ -306,7 +304,7 @@ top of the file.
   packaging ignore.
 - Only registered types `npm` and `pypi` have type definitions so far; the
   other orderings follow the test suite and univers, the reference
-  implementation.
+  implementation, and for `deb` and `rpm` the package managers themselves.
 - npm ordering is SemVer precedence; npm's rule that a pre-release only
   matches a range whose bounds have the same `[major, minor, patch]` is a
   property of npm ranges, not of VERS, and is not applied.
@@ -318,9 +316,12 @@ npm ci
 npm test
 ```
 
-`scripts/differential_pypi.py`, `scripts/differential_containment.py` and
-`scripts/differential_orderings.py` (with `.mjs`) compare with packaging and
-univers; their usage is at the top of each file.
+Differential tests against reference implementations, with usage at the top
+of each file: `scripts/differential_pypi.py` (packaging),
+`scripts/differential_containment.py` and `scripts/differential_orderings.py`
+with `.mjs` (univers), `scripts/differential-npm/native.mjs` (node-semver),
+`scripts/differential-deb/compare.mjs` (dpkg) and `scripts/check-osv/check.mjs`
+(real OSV records).
 
 ## License
 
