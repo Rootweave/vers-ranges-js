@@ -5,7 +5,8 @@ specifiers for JavaScript and TypeScript: parse, validate, normalize and
 test whether a version is inside a range, with the version ordering of npm,
 PyPI, Maven, NuGet, Conan, OpenSSL, Alpine (apk), Gentoo, Arch Linux (alpm),
 and the generic intdot, lexicographic and datetime types; and conversion of
-npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) to VERS.
+npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) and OSV vulnerability ranges to
+VERS.
 
 A VERS such as `vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4` describes a set of
 versions in one notation for every ecosystem. CycloneDX (1.5 and later) uses
@@ -28,6 +29,11 @@ orderings and the containment algorithm of the specification.
   570,000 random checks (pre-release bounds aside, see
   [npm ranges](#converting-npm-ranges)), and every result is a valid,
   canonical VERS with overlapping alternatives merged.
+- OSV `affected` entries (introduced/fixed/last_affected/limit events and
+  versions lists) convert following the OSV schema's evaluation algorithm;
+  checked against a literal implementation of that algorithm on about 1,400
+  real OSV entries of npm, PyPI, Maven, NuGet and Alpine packages (450,000
+  checks, no differences) and on random entries.
 - Strict parsing as the specification requires (sorted, unique, valid
   comparator sequence, canonical percent-encoding), plus `normalize()` for
   input that is not canonical.
@@ -46,7 +52,7 @@ npm install @rootweave/vers-ranges
 ## Use
 
 ```js
-import { contains, parse, normalize, compareVersions, fromNative } from '@rootweave/vers-ranges'
+import { contains, parse, normalize, compareVersions, fromNative, fromOsv } from '@rootweave/vers-ranges'
 
 contains('vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4', '2.0.3') // true
 contains('vers:npm/>=1.2.0|<1.2.9|>=2.0.0|<2.0.4', '2.0.0-rc.1') // false: a pre-release sorts first
@@ -62,6 +68,12 @@ normalize('vers:npm/<2.0.0|>=1.0.0').toString() // 'vers:npm/>=1.0.0|<2.0.0'
 compareVersions('nuget', '1.0.0-BETA', '1.0.0-beta.2') // -1
 
 fromNative('npm', '^1.2.3 || 2.x').toString() // 'vers:npm/>=1.2.3|<3.0.0'
+
+// An `affected` entry of an OSV record (https://osv.dev)
+fromOsv({
+  package: { ecosystem: 'PyPI', name: 'example' },
+  ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1.0.5' }, { introduced: '1.1' }, { fixed: '1.1.2' }] }]
+}).toString() // 'vers:pypi/<1.0.5|>=1.1|<1.1.2'
 ```
 
 ## API
@@ -98,6 +110,9 @@ fromNative('npm', '^1.2.3 || 2.x').toString() // 'vers:npm/>=1.2.3|<3.0.0'
   notation; `nativeTypes()` lists the supported types (so far `npm`, see
   [below](#converting-npm-ranges)). Throws `VersError` for an invalid range or
   one that matches no version (`1.1.2 1.2.2`).
+- `fromOsv(affected, { type, ignoreGit } = {}) -> Vers`: converts an OSV
+  `affected` entry, see [OSV](#converting-osv-ranges). `osvEcosystems()`
+  lists the ecosystems with a known type.
 - `compareVersions(type, a, b) -> -1 | 0 | 1`, `supportedTypes()` and
   `getScheme(type)` (the `{ name, validate, compare, normalize? }` scheme
   object).
@@ -206,6 +221,41 @@ What VERS cannot express exactly:
 `scripts/differential-npm/native.mjs` compares the conversion with
 node-semver on random ranges and versions; ranges that node-semver rejects
 are rejected too.
+
+## Converting OSV ranges
+
+`fromOsv(affected)` takes one entry of the `affected` list of an
+[OSV](https://ossf.github.io/osv-schema/) record and returns the versions it
+marks as affected, as the schema's evaluation algorithm defines them: per
+range, the events are sorted by the ecosystem's version ordering;
+`introduced` starts an affected interval (`"0"`: from the lowest version),
+`fixed` ends it before that version and `last_affected` after it; a range with
+`limit` events only covers versions below the highest limit (`"*"`: none).
+The ranges and the `versions` list are joined and merged.
+
+| OSV ecosystem | VERS type |
+|---|---|
+| `npm` | `npm` |
+| `PyPI` | `pypi` |
+| `Maven`, `Maven:<repository>` | `maven` |
+| `NuGet` | `nuget` |
+| `ConanCenter` | `conan` |
+| `Alpine:v<release>` | `apk` |
+
+For other ecosystems, pass a supported type: `fromOsv(affected, { type: 'npm' })`
+(for the SEMVER ranges of any ecosystem, `type: 'npm'` gives SemVer
+ordering). Versions must be valid for
+the type, so an OSV entry with an invalid version (`"13.0"` in an npm entry)
+throws `VersError`. GIT ranges (commit hashes) cannot be expressed as VERS:
+they are skipped when the entry has a `versions` list, in which OSV databases
+enumerate the versions such a range covers, and throw otherwise unless
+`ignoreGit: true` is passed. A version in `versions` that the ranges do not
+cover is still affected, as the algorithm says.
+
+`scripts/check-osv/check.mjs` repeats the check against real records:
+query results of `https://api.osv.dev/v1/query` saved as
+`<ecosystem>_<package>.json` (with `:` and `/` replaced by `_`); usage at the
+top of the file.
 
 ## Notes and limitations
 

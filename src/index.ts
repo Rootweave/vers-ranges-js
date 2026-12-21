@@ -12,7 +12,9 @@ import { alpm } from './schemes/alpm.js'
 import { conan } from './schemes/conan.js'
 import { apk, gentoo } from './schemes/gentoo.js'
 import { maven } from './schemes/maven.js'
+import type { Interval } from './intervals.js'
 import { npmRangeIntervals } from './native/npm.js'
+import { OSV_ECOSYSTEMS, type OsvAffected, osvIntervals, osvType } from './osv.js'
 import { nuget } from './schemes/nuget.js'
 import { openssl } from './schemes/openssl.js'
 import { pypi } from './schemes/pypi.js'
@@ -21,6 +23,7 @@ import { npm } from './schemes/semver.js'
 import { datetime, intdot, lexicographic } from './schemes/simple.js'
 
 export { VersError }
+export type { OsvAffected }
 export type { VersionScheme }
 
 /** A comparator; "=" is the implicit equality comparator (written as a bare version). */
@@ -350,15 +353,58 @@ export function nativeTypes (): string[] {
 export function fromNative (type: string, range: string): Vers {
   const convert = Object.hasOwn(NATIVE, type) ? NATIVE[type] : undefined
   if (convert === undefined) throw new VersError(`converting native ${JSON.stringify(type)} ranges is not supported`)
-  const intervals = convert(range)
+  return fromIntervals(type, convert(range))
+}
+
+/** Options for {@link fromOsv}. */
+export interface OsvOptions {
+  /** The VERS type, instead of the one for `package.ecosystem` (see {@link osvEcosystems}). */
+  type?: string
+  /**
+   * Skip GIT ranges even if the entry has no `versions` list. By default they are skipped only when
+   * it has one (OSV databases list the versions a GIT range covers there) and throw otherwise.
+   */
+  ignoreGit?: boolean
+}
+
+/** The OSV ecosystems fromOsv() knows, with the VERS type of each: `{ PyPI: 'pypi', ... }`. */
+export function osvEcosystems (): Record<string, string> {
+  return { ...OSV_ECOSYSTEMS }
+}
+
+/**
+ * Converts the ranges and versions of an OSV `affected` entry (https://ossf.github.io/osv-schema/)
+ * to a VERS, following the schema's evaluation algorithm: a version is affected if a SEMVER or
+ * ECOSYSTEM range or the `versions` list includes it. The type comes from `package.ecosystem`
+ * ("PyPI", "Alpine:v3.20", ...) unless `options.type` is given. GIT ranges are skipped when the entry
+ * has a `versions` list, which covers them, and throw VersError otherwise (see {@link OsvOptions}).
+ */
+export function fromOsv (affected: OsvAffected, options?: OsvOptions): Vers {
+  if (affected === null || typeof affected !== 'object') throw new TypeError('expected an OSV affected object')
+  let type = options?.type
+  if (type === undefined) {
+    const ecosystem = affected.package?.ecosystem
+    if (typeof ecosystem !== 'string') throw new VersError('the OSV entry has no package.ecosystem; pass options.type')
+    type = osvType(ecosystem)
+    if (type === undefined) throw new VersError(`no VERS type for the OSV ecosystem ${JSON.stringify(ecosystem)}; pass options.type`)
+  }
+  const scheme = schemeFor(type)
+  return fromIntervals(type, osvIntervals(affected, scheme.compare, (v) => {
+    checkCharacters(v)
+    scheme.validate(v)
+  }, options?.ignoreGit === true))
+}
+
+/** A VERS for merged, sorted, non-empty intervals. */
+function fromIntervals (type: string, intervals: readonly Interval[]): Vers {
+  const scheme = schemeFor(type)
   const first = intervals[0]
   if (intervals.length === 1 && first !== undefined && first.lo === undefined && first.hi === undefined) {
     return Vers.from(type, [{ comparator: '*', version: '' }])
   }
-  const scheme = schemeFor(type)
   const constraints: Constraint[] = []
   for (const i of intervals) {
-    if (i.lo !== undefined && i.lo === i.hi) {
+    if (i.lo !== undefined && i.hi !== undefined && scheme.compare(i.lo, i.hi) === 0) {
       constraints.push({ comparator: '=', version: i.lo })
       continue
     }

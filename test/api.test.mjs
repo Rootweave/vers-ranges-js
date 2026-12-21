@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { Vers, VersError, compareVersions, contains, fromNative, getScheme, isValid, nativeTypes, normalize, parse, supportedTypes } from '../dist/index.js'
+import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
   assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi'])
@@ -260,4 +260,56 @@ test('fromNative: review findings (single excluded versions, build metadata, emp
   assert.equal(contains(fromNative('npm', '<1.0.0 || >1.0.0'), '1.0.1'), true)
   assert.throws(() => fromNative('npm', '<0.0.0-0'), /matches no version/)
   assert.throws(() => fromNative('npm', '> = 1.2.3'), VersError)
+})
+
+test('fromOsv: events, versions, limits and ecosystems', () => {
+  const affected = (ecosystem, ranges, versions) => ({ package: { ecosystem, name: 'x' }, ranges, versions })
+  const eco = (...events) => ({ type: 'ECOSYSTEM', events })
+  const table = [
+    [affected('PyPI', [eco({ introduced: '0' }, { fixed: '1.2.3' })]), 'vers:pypi/<1.2.3'],
+    [affected('PyPI', [eco({ introduced: '1.0' }, { fixed: '1.0.5' }, { introduced: '1.1' }, { fixed: '1.1.2' })]), 'vers:pypi/>=1.0|<1.0.5|>=1.1|<1.1.2'],
+    // Unsorted events are sorted by the ecosystem's ordering.
+    [affected('PyPI', [eco({ fixed: '1.1.2' }, { introduced: '1.1' }, { fixed: '1.0.5' }, { introduced: '1.0' })]), 'vers:pypi/>=1.0|<1.0.5|>=1.1|<1.1.2'],
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '0' }, { last_affected: '4.17.20' }] }]), 'vers:npm/<=4.17.20'],
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '2.0.0' }] }]), 'vers:npm/>=2.0.0'],
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '0' }] }]), 'vers:npm/*'],
+    // A second introduced inside an open interval, and a fixed outside one, change nothing.
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { introduced: '1.5.0' }, { fixed: '2.0.0' }, { fixed: '3.0.0' }] }]), 'vers:npm/>=1.0.0|<2.0.0'],
+    // limit: below the highest limit only; '*' is no limit.
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { limit: '1.5.0' }, { limit: '1.2.0' }] }]), 'vers:npm/>=1.0.0|<1.5.0'],
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { limit: '1.5.0' }, { limit: '*' }] }]), 'vers:npm/>=1.0.0'],
+    // versions are joined with the ranges and merged where they touch.
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { fixed: '1.2.0' }] }], ['1.2.0', '0.9.0']), 'vers:npm/0.9.0|>=1.0.0|<=1.2.0'],
+    [affected('npm', undefined, ['1.0.0', '2.0.0']), 'vers:npm/1.0.0|2.0.0'],
+    // GIT ranges are covered by the versions list.
+    [affected('PyPI', [{ type: 'GIT', repo: 'https://example.com/x', events: [{ introduced: '0' }, { fixed: 'abc123' }] }], ['1.0', '1.1']), 'vers:pypi/1.0|1.1'],
+    [affected('Maven:https://repo.example.com/', [eco({ introduced: '2.0-beta9' }, { fixed: '2.15.0' })]), 'vers:maven/>=2.0-beta9|<2.15.0'],
+    [affected('Alpine:v3.20', [eco({ introduced: '0' }, { fixed: '3.1.4-r5' })]), 'vers:apk/<3.1.4-r5'],
+    [affected('NuGet', [eco({ introduced: '0' }, { fixed: '13.0.1' })]), 'vers:nuget/<13.0.1'],
+    // Two ranges whose bounds exclude one version.
+    [affected('npm', [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.0.0' }] }, { type: 'SEMVER', events: [{ introduced: '1.0.1' }] }]), 'vers:npm/<1.0.0|>=1.0.1']
+  ]
+  for (const [entry, expected] of table) {
+    assert.equal(fromOsv(entry).toString(), expected, JSON.stringify(entry))
+  }
+  assert.equal(fromOsv({ ranges: [eco({ introduced: '0' }, { fixed: '2.0.0' })] }, { type: 'npm' }).toString(), 'vers:npm/<2.0.0')
+  assert.equal(osvEcosystems().PyPI, 'pypi')
+})
+
+test('fromOsv: invalid entries', () => {
+  const bad = [
+    [{ package: { ecosystem: 'crates.io' }, versions: ['1.0.0'] }, /no VERS type/],
+    [{ versions: ['1.0.0'] }, /no package.ecosystem/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'GIT', events: [{ introduced: '0' }, { fixed: 'abc' }] }] }, /GIT range/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ fixed: '1.0.0' }] }] }, /introduced/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0', fixed: '1.0.0' }] }] }, /exactly one/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.0.0' }, { last_affected: '2.0.0' }] }] }, /not both/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '13.0' }] }] }, /invalid OSV introduced "13.0"/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { fixed: '1.0.0' }] }] }, /no version/],
+    [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'OTHER', events: [] }] }, /unknown OSV range type/],
+    [{ package: { ecosystem: 'npm' } }, /no version/]
+  ]
+  for (const [entry, error] of bad) assert.throws(() => fromOsv(entry), error, JSON.stringify(entry))
+  assert.equal(fromOsv({ package: { ecosystem: 'npm' }, ranges: [{ type: 'GIT', events: [{ introduced: '0' }] }, { type: 'SEMVER', events: [{ introduced: '1.0.0' }] }] }, { ignoreGit: true }).toString(), 'vers:npm/>=1.0.0')
+  assert.throws(() => fromOsv(null), TypeError)
 })

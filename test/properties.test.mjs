@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import * as fc from 'fast-check'
 
-import { Vers, VersError, compareVersions, contains, fromNative, normalize, parse, supportedTypes } from '../dist/index.js'
+import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, normalize, parse, supportedTypes } from '../dist/index.js'
 
 const versionsFor = {
   npm: fc.tuple(fc.nat(5), fc.nat(5), fc.nat(5), fc.option(fc.constantFrom('alpha', 'beta.1', 'rc.2', '1', 'x-y'))).map(([a, b, c, p]) => `${a}.${b}.${c}${p ? '-' + p : ''}`),
@@ -109,4 +109,54 @@ test('fromNative(npm) gives a valid canonical VERS or throws VersError', () => {
     }
     assert.equal(parse(vers.toString()).toString(), vers.toString())
   }), { numRuns: 3000 })
+})
+
+// The evaluation pseudo-code of the OSV schema (IsVulnerable), literally, for one affected entry.
+function osvReference (type, affected, v) {
+  if ((affected.versions ?? []).some((x) => compareVersions(type, x, v) === 0)) return true
+  for (const range of affected.ranges ?? []) {
+    const limits = range.events.filter((e) => 'limit' in e)
+    if (limits.length > 0 && !limits.some((e) => e.limit === '*' || compareVersions(type, v, e.limit) < 0)) continue
+    const key = (e) => Object.values(e)[0]
+    const events = range.events.filter((e) => !('limit' in e)).sort((a, b) =>
+      key(a) === '0' || key(b) === '0' ? (key(a) === '0' ? 0 : 1) - (key(b) === '0' ? 0 : 1) : compareVersions(type, key(a), key(b)))
+    let vulnerable = false
+    for (const e of events) {
+      if ('introduced' in e && (e.introduced === '0' || compareVersions(type, v, e.introduced) >= 0)) vulnerable = true
+      else if ('fixed' in e && compareVersions(type, v, e.fixed) >= 0) vulnerable = false
+      else if ('last_affected' in e && compareVersions(type, v, e.last_affected) > 0) vulnerable = false
+    }
+    if (vulnerable) return true
+  }
+  return false
+}
+
+test('fromOsv agrees with the OSV evaluation algorithm', () => {
+  const pools = {
+    npm: ['0.9.0', '1.0.0-rc.1', '1.0.0', '1.0.1', '1.2.0', '1.5.0', '2.0.0-beta', '2.0.0', '2.1.3', '3.0.0'],
+    pypi: ['0.9', '1.0rc1', '1.0', '1.0.0', '1.0.post1', '1.1.dev0', '1.1', '1.5', '2.0', '2!0.1']
+  }
+  for (const [type, pool] of Object.entries(pools)) {
+    const version = fc.constantFrom(...pool)
+    const event = fc.oneof(
+      version.map((v) => ({ introduced: v })), fc.constant({ introduced: '0' }),
+      version.map((v) => ({ fixed: v })), version.map((v) => ({ last_affected: v })),
+      version.map((v) => ({ limit: v })), fc.constant({ limit: '*' })
+    )
+    const range = fc.array(event, { minLength: 1, maxLength: 6 }).map((events) => ({ type: 'ECOSYSTEM', events }))
+    const entry = fc.record({ ranges: fc.array(range, { maxLength: 3 }), versions: fc.array(version, { maxLength: 2 }) })
+    fc.assert(fc.property(entry, (affected) => {
+      let vers
+      try {
+        vers = fromOsv(affected, { type })
+      } catch (error) {
+        if (!(error instanceof VersError)) throw error
+        // Malformed entries (no introduced, fixed with last_affected) or nothing affected.
+        if (/no version/.test(error.message)) for (const v of pool) assert.equal(osvReference(type, affected, v), false)
+        return
+      }
+      assert.equal(parse(vers.toString()).toString(), vers.toString())
+      for (const v of pool) assert.equal(contains(vers, v), osvReference(type, affected, v), `${JSON.stringify(affected)} ${v} ${vers}`)
+    }), { numRuns: 3000 })
+  }
 })
