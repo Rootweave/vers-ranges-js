@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 - 2026-12-21
 
 - `gem` (RubyGems) version ordering as RubyGems 3.5 and later compare versions;
   OSV `RubyGems` entries map to it.
@@ -24,7 +24,7 @@
   (`<1.0.0 || >1.0.0`) give `!=`, build metadata after partial versions is
   ignored, `<0.0.0-0` counts as matching nothing.
 
-## 0.1.0
+## 0.1.0 - 2026-12-21
 
 First release.
 

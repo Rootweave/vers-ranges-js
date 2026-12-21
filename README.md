@@ -157,13 +157,21 @@ All libraries were run on the 2,721 cases of the official suite
 `068bb55`); script:
 [`benchmarks/compare.mjs`](https://github.com/Rootweave/vers-ranges-js/blob/main/benchmarks/compare.mjs).
 A library scores 0 on test types it does not implement. Measured on
-2026-12-21.
+2026-12-21 (15:20 UTC).
 
 | Library | Version | parse | validate | comparison | equality | containment | from_native |
 |---|---|---:|---:|---:|---:|---:|---:|
 | @rootweave/vers-ranges | 0.2.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 480/737 |
+| @csaf-rs/vers-rs | 0.3.0 | 17/19 | 0/20 | 0/1765 | 0/166 | 4/14 | 411/737 |
 | @windlass/vers-js | 0.1.3 | 14/19 | 16/20 | 0/1765 | 0/166 | 0/14 | 0/737 |
 
+`@csaf-rs/vers-rs` is the Rust crate vers-rs compiled to WebAssembly (1.4 MB
+unpacked). It parses VERS and checks containment for the semver, npm, deb,
+cargo and intdot types and converts native npm and Debian ranges; it has no
+version comparison function, so it scores 0 on comparison and equality, and
+the validate cases of the suite are all pypi, which it does not support. Its
+parse result has no canonical string; the benchmark rebuilds one from its
+components.
 `@windlass/vers-js` validates syntax only: it has no version ordering, so it
 also accepts unsorted ranges such as `vers:npm/>=2.0.0|<1.0.0`, which the
 specification requires parsers to reject. `@csaf-rs/vers-like-specifier`
