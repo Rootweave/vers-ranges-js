@@ -157,7 +157,7 @@ All libraries were run on the 2,721 cases of the official suite
 `068bb55`); script:
 [`benchmarks/compare.mjs`](https://github.com/Rootweave/vers-ranges-js/blob/main/benchmarks/compare.mjs).
 A library scores 0 on test types it does not implement. Measured on
-2026-12-21 (15:20 UTC).
+2026-12-21.
 
 | Library | Version | parse | validate | comparison | equality | containment | from_native |
 |---|---|---:|---:|---:|---:|---:|---:|
