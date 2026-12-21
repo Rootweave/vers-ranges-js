@@ -15,6 +15,7 @@ const versionsFor = {
   gentoo: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', 'a', '_alpha1', '_p2', '-r1', '_rc')).map(([a, b, s]) => `${a}.${b}${s}`),
   apk: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', 'b', '_beta', '_pre1', '-r3')).map(([a, b, s]) => `${a + 1}.${b}${s}`),
   alpm: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', '-1', '-2', 'a', '+x', '1:')).map(([a, b, s]) => s === '1:' ? `1:${a}.${b}` : `${a}.${b}${s}`),
+  deb: fc.tuple(fc.constantFrom('', '1:', '2:'), fc.nat(3), fc.nat(12), fc.constantFrom('', '~rc1', '~~', '+dfsg', 'a', '.0'), fc.constantFrom('', '-1', '-2ubuntu0.1', '-1~bpo1', '-0')).map(([e, a, b, s, r]) => `${e}${a}.${b}${s}${r}`),
   openssl: fc.constantFrom('0.9.8', '0.9.8a', '1.0.1f', '1.0.2-beta1', '1.0.2', '1.1.1w', '3.0.0', '3.0.1', '3.1.0-alpha1'),
   intdot: fc.tuple(fc.nat(3), fc.nat(12)).map(([a, b]) => `${a}.${b}`),
   lexicographic: fc.string({ unit: fc.constantFrom('a', 'b', 'Z', '0', '.', '-'), minLength: 1, maxLength: 6 }),

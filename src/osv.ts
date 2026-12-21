@@ -9,7 +9,9 @@ export const OSV_ECOSYSTEMS: Readonly<Record<string, string>> = Object.freeze({
   Maven: 'maven',
   NuGet: 'nuget',
   ConanCenter: 'conan',
-  Alpine: 'apk'
+  Alpine: 'apk',
+  Debian: 'deb',
+  Ubuntu: 'deb'
 })
 
 /** The parts of an OSV `affected` entry that are used. */

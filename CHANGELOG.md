@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- `deb` version ordering (Debian, Ubuntu), identical to dpkg on random
+  versions; OSV `Debian` and `Ubuntu` entries map to it.
 - `fromOsv(affected)` converts an OSV `affected` entry (SEMVER and ECOSYSTEM
   ranges, `versions`) to VERS following the OSV evaluation algorithm;
   `osvEcosystems()`. Reviewed before release (`"0"` only special for

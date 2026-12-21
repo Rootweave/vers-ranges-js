@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
-  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi'])
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'deb', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi'])
   assert.equal(getScheme('nope'), undefined)
   assert.equal(getScheme('npm').name, 'npm')
 })
@@ -330,4 +330,22 @@ test('fromOsv: review findings ("0" outside introduced, limits, malformed lists,
   const start = performance.now()
   fromOsv({ versions: Array.from({ length: 2000 }, (_, i) => `1.${i}`) }, { type: 'conan' })
   assert.ok(performance.now() - start < 3000)
+})
+
+test('deb: dpkg ordering and validation', () => {
+  const ordered = ['1.0~~', '1.0~~a', '1.0~', '1.0', '1.0-0', '1.0a', '1.0+dfsg', '1.0.1', '1.1~rc1', '1.1', '1:0.1', '2:0~0']
+  for (let i = 0; i + 1 < ordered.length; i++) {
+    const expected = ordered[i] === '1.0' && ordered[i + 1] === '1.0-0' ? 0 : -1
+    assert.equal(compareVersions('deb', ordered[i], ordered[i + 1]), expected, `${ordered[i]} ${ordered[i + 1]}`)
+  }
+  assert.equal(compareVersions('deb', '0:1.0', '1.0'), 0)
+  assert.equal(compareVersions('deb', '1.01', '1.1'), 0)
+  assert.equal(compareVersions('deb', '1.0-1ubuntu0.1', '1.0-1'), 1)
+  assert.equal(compareVersions('deb', '1:2:3-4', '1:2:3-3'), 1)
+  for (const v of ['', 'a1.0', '1.0-', '1:', ':1.0', '1.0_1', '1.0-1_2', '1.0-1:2', '2147483648:1', '1:-1']) {
+    assert.equal(isValid(`vers:deb/${v.replaceAll(':', ':')}`), false, v)
+  }
+  assert.equal(contains('vers:deb/>=1.2.3-1|<1.2.3-4ubuntu0.2', '1.2.3-4ubuntu0.1'), true)
+  assert.equal(fromOsv({ package: { ecosystem: 'Ubuntu:22.04:LTS' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '7.81.0-1ubuntu1.15' }] }] }).toString(), 'vers:deb/<7.81.0-1ubuntu1.15')
+  assert.equal(fromOsv({ package: { ecosystem: 'Debian:12' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1:2.39.2-1.1' }] }] }).toString(), 'vers:deb/<1:2.39.2-1.1')
 })
