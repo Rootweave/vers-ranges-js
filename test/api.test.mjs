@@ -343,7 +343,7 @@ test('deb: dpkg ordering and validation', () => {
   assert.equal(compareVersions('deb', '1.0-1ubuntu0.1', '1.0-1'), 1)
   assert.equal(compareVersions('deb', '1:2:3-4', '1:2:3-3'), 1)
   for (const v of ['', 'a1.0', '1.0-', '1:', ':1.0', '1.0_1', '1.0-1_2', '1.0-1:2', '2147483648:1', '1:-1']) {
-    assert.equal(isValid(`vers:deb/${v.replaceAll(':', ':')}`), false, v)
+    assert.equal(isValid(`vers:deb/${v}`), false, v)
   }
   assert.equal(contains('vers:deb/>=1.2.3-1|<1.2.3-4ubuntu0.2', '1.2.3-4ubuntu0.1'), true)
   assert.equal(fromOsv({ package: { ecosystem: 'Ubuntu:22.04:LTS' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '7.81.0-1ubuntu1.15' }] }] }).toString(), 'vers:deb/<7.81.0-1ubuntu1.15')
