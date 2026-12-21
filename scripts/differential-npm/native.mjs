@@ -94,7 +94,6 @@ for (let i = 0; i < N; i++) {
     const theirs = semver.satisfies(v, r, { includePrerelease: withPre })
     checks++
     if (ours === theirs) continue
-    const release = v.split('-')[0]
     // node-semver's -0 bounds: an exclusive upper bound X.Y.Z-0 (always), and with includePrerelease an
     // inclusive lower bound X.Y.Z-0 for partials, x-ranges, ~ and ^. Both only concern pre-releases of X.Y.Z.
     if (withPre && zeroBound(r, v)) known++
