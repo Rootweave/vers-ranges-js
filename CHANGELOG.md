@@ -2,7 +2,7 @@
 
 ## 0.2.0
 
-- `gem` (RubyGems) version ordering, identical to univers on random versions;
+- `gem` (RubyGems) version ordering as RubyGems 3.5 and later compare versions;
   OSV `RubyGems` entries map to it.
 - `cargo` and `golang` (SemVer) types; OSV `crates.io` and `Go` entries map to
   them.

@@ -393,3 +393,15 @@ test('gem: RubyGems ordering', () => {
   for (const v of ['', 'a1', '1..0', '1.0_1', 'v1.0']) assert.equal(isValid(`vers:gem/${v}`), false, v)
   assert.equal(fromOsv({ package: { ecosystem: 'RubyGems' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '2.2.8.1' }] }] }).toString(), 'vers:gem/<2.2.8.1')
 })
+
+test('gem: RubyGems 3.5 canonical form, ASCII whitespace, linear time', () => {
+  assert.equal(compareVersions('gem', '1.a.0.b', '1.a.b'), 0)
+  assert.equal(compareVersions('gem', '1.2.3-0a', '1.2.3-a'), 0)
+  assert.equal(compareVersions('gem', '1-b01Z00', '1-0a102'), 1)
+  assert.equal(getScheme('gem').compare(' ', '0'), 0)
+  for (const v of [' 1.0', '﻿1', '1　']) assert.throws(() => getScheme('gem').validate(v), VersError, JSON.stringify(v))
+  const start = performance.now()
+  assert.throws(() => getScheme('gem').validate(' '.repeat(100000) + 'x'), VersError)
+  assert.equal(compareVersions('gem', '1' + '.0'.repeat(50000) + '.a', '1'), -1)
+  assert.ok(performance.now() - start < 1000)
+})

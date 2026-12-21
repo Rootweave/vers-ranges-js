@@ -22,10 +22,11 @@ orderings and the containment algorithm of the specification.
   [how it compares](#how-it-compares).
 - PyPI ordering matches `packaging` (the reference PEP 440 implementation) and
   npm ordering matches `node-semver` on tens of thousands of random versions;
-  the maven, nuget, conan, gentoo, apk, alpm and gem orderings match `univers` (the
-  Python reference) on 20,000 random pairs each, deb ordering is identical to
-  dpkg and rpm ordering to rpm's rpmvercmp, and PyPI containment matches
-  univers on 25,000 random checks apart from one documented case.
+  the maven, nuget, conan, gentoo, apk and alpm orderings match `univers` (the
+  Python reference) on 20,000 random pairs each; deb ordering is identical to
+  dpkg's, rpm ordering to rpm's rpmvercmp, gem ordering to a model of
+  RubyGems' own code; PyPI containment matches univers on 25,000 random
+  checks apart from one documented case.
 - npm range conversion follows node-semver: 0 containment differences on
   570,000 random checks (pre-release bounds aside, see
   [npm ranges](#converting-npm-ranges)), and every result is a valid,
@@ -130,8 +131,8 @@ Only the types listed below are supported; a VERS of any other type throws
 |---|---|---|
 | `npm` | SemVer 2.0.0 precedence; strict SemVer syntax (no `v`, no leading zeros); numbers of any size | node-semver 7 (40,000 random versions), suite |
 | `cargo` | SemVer 2.0.0 precedence, as `npm` | as `npm` |
-| `golang` | SemVer 2.0.0 precedence with an optional leading `v` (`v1.2.3` = `1.2.3`; pseudo-versions and `+incompatible` are SemVer) | as `npm` |
-| `gem` | RubyGems' `Gem::Version`: dot-separated numbers and letters, `-` as `.pre.`, letters make a pre-release that sorts before the release, trailing zeros ignored | univers (20,000 random pairs, 3 seeds) |
+| `golang` | SemVer 2.0.0 precedence with an optional leading `v` (`v1.2.3` = `1.2.3`; pseudo-versions and `+incompatible` are SemVer; Go's shorthand `v1` and `v1.2` are rejected) | Go's golang.org/x/mod/semver (25,000 random pairs) |
+| `gem` | RubyGems' `Gem::Version` as of RubyGems 3.5: dot-separated numbers and letters, `-` as `.pre.`, letters make a pre-release that sorts before the release, trailing zeros ignored; univers and RubyGems 3.4 differ for zeros inside a pre-release part (`1.a.0.b` = `1.a.b` since 3.5) | a model of RubyGems 3.5's version.rb (`scripts/differential-gem`, 60,000 random pairs) |
 | `pypi` | PEP 440: epoch, release (trailing zeros ignored), pre, post, dev, local | packaging (30,000 random versions and pairs), suite |
 | `maven` | Maven's ComparableVersion as before Maven 3.9 (the variant univers and the suite use) | suite (977 cases) |
 | `nuget` | SemVer with an optional fourth revision, case-insensitive pre-release labels, `1.2` = `1.2.0` | suite |
@@ -326,7 +327,8 @@ Differential tests against reference implementations, with usage at the top
 of each file: `scripts/differential_pypi.py` (packaging),
 `scripts/differential_containment.py` and `scripts/differential_orderings.py`
 with `.mjs` (univers), `scripts/differential-npm/native.mjs` (node-semver),
-`scripts/differential-deb/compare.mjs` (dpkg) and `scripts/check-osv/check.mjs`
+`scripts/differential-deb/compare.mjs` (dpkg), `scripts/differential-gem`
+(RubyGems) and `scripts/check-osv/check.mjs`
 (real OSV records).
 
 ## License
