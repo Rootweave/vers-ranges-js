@@ -15,6 +15,8 @@ const versionsFor = {
   gentoo: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', 'a', '_alpha1', '_p2', '-r1', '_rc')).map(([a, b, s]) => `${a}.${b}${s}`),
   apk: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', 'b', '_beta', '_pre1', '-r3')).map(([a, b, s]) => `${a + 1}.${b}${s}`),
   alpm: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', '-1', '-2', 'a', '+x', '1:')).map(([a, b, s]) => s === '1:' ? `1:${a}.${b}` : `${a}.${b}${s}`),
+  cargo: fc.tuple(fc.nat(3), fc.nat(3), fc.nat(3), fc.constantFrom('', '-alpha.1', '-rc.1', '+build.5')).map(([a, b, c, s]) => `${a}.${b}.${c}${s}`),
+  golang: fc.tuple(fc.constantFrom('', 'v'), fc.nat(3), fc.nat(3), fc.constantFrom('', '-0.20210101000000-abcdef123456', '+incompatible', '-rc.1')).map(([v, a, b, s]) => `${v}${a}.${b}.0${s}`),
   deb: fc.tuple(fc.constantFrom('', '1:', '2:'), fc.nat(3), fc.nat(12), fc.constantFrom('', '~rc1', '~~', '+dfsg', 'a', '.0'), fc.constantFrom('', '-1', '-2ubuntu0.1', '-1~bpo1', '-0')).map(([e, a, b, s, r]) => `${e}${a}.${b}${s}${r}`),
   rpm: fc.tuple(fc.constantFrom('', '1:'), fc.nat(3), fc.nat(12), fc.constantFrom('', '~rc1', '^git1', '_1', 'a', '.0'), fc.constantFrom('', '-1', '-1.el9', '-0.1~beta')).map(([e, a, b, s, r]) => `${e}${a}.${b}${s}${r}`),
   openssl: fc.constantFrom('0.9.8', '0.9.8a', '1.0.1f', '1.0.2-beta1', '1.0.2', '1.1.1w', '3.0.0', '3.0.1', '3.1.0-alpha1'),

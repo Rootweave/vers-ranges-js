@@ -52,3 +52,26 @@ export const npm: VersionScheme = {
   },
   compare: compareSemver
 }
+
+/** cargo: crates.io versions are SemVer 2.0.0; build metadata does not count, as in SemVer precedence. */
+export const cargo: VersionScheme = {
+  name: 'cargo',
+  validate (version) {
+    parseSemver(version)
+  },
+  compare: compareSemver
+}
+
+const stripV = (version: string): string => (version.startsWith('v') ? version.slice(1) : version)
+
+/**
+ * golang: Go module versions, SemVer 2.0.0 with a leading "v" (v1.2.3, v0.0.0-20210101000000-abcdef123456,
+ * v2.0.0+incompatible); OSV writes them without the "v", so it is optional. v1.2.3 and 1.2.3 are equal.
+ */
+export const golang: VersionScheme = {
+  name: 'golang',
+  validate (version) {
+    parseSemver(stripV(version))
+  },
+  compare: (a, b) => compareSemver(stripV(a), stripV(b))
+}

@@ -2,6 +2,8 @@
 
 ## 0.2.0
 
+- `cargo` and `golang` (SemVer) types; OSV `crates.io` and `Go` entries map to
+  them.
 - `rpm` version ordering (rpmvercmp with `~` and `^`), identical to univers on
   random versions; OSV entries of Red Hat, Rocky Linux, AlmaLinux, SUSE,
   openSUSE, Mageia, Azure Linux and openEuler map to it.

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
-  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'conan', 'datetime', 'deb', 'gentoo', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'conan', 'datetime', 'deb', 'gentoo', 'golang', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
   assert.equal(getScheme('nope'), undefined)
   assert.equal(getScheme('npm').name, 'npm')
 })
@@ -298,7 +298,7 @@ test('fromOsv: events, versions, limits and ecosystems', () => {
 
 test('fromOsv: invalid entries', () => {
   const bad = [
-    [{ package: { ecosystem: 'crates.io' }, versions: ['1.0.0'] }, /no VERS type/],
+    [{ package: { ecosystem: 'RubyGems' }, versions: ['1.0.0'] }, /no VERS type/],
     [{ versions: ['1.0.0'] }, /no package.ecosystem/],
     [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'GIT', events: [{ introduced: '0' }, { fixed: 'abc' }] }] }, /GIT range/],
     [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ fixed: '1.0.0' }] }] }, /introduced/],
@@ -369,4 +369,17 @@ test('compareVersions and schemes reject non-string versions', () => {
   }
   assert.throws(() => getScheme('deb').validate(['1']), TypeError)
   assert.throws(() => getScheme('rpm').validate(['1']), TypeError)
+})
+
+test('cargo and golang: SemVer orderings', () => {
+  assert.equal(compareVersions('cargo', '1.0.0-alpha', '1.0.0'), -1)
+  assert.equal(compareVersions('cargo', '1.0.0+b1', '1.0.0+b2'), 0)
+  assert.equal(isValid('vers:cargo/v1.0.0'), false)
+  assert.equal(compareVersions('golang', 'v1.2.3', '1.2.3'), 0)
+  assert.equal(compareVersions('golang', 'v0.0.0-20210101000000-abcdef123456', 'v0.0.0'), -1)
+  assert.equal(compareVersions('golang', 'v2.0.0+incompatible', 'v2.0.0'), 0)
+  assert.equal(isValid('vers:golang/v1.2'), false)
+  assert.throws(() => Vers.from('golang', [{ comparator: '=', version: 'v1.0.0' }, { comparator: '=', version: '1.0.0' }]), /more than once/)
+  assert.equal(fromOsv({ package: { ecosystem: 'crates.io' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '1.18.4' }] }] }).toString(), 'vers:cargo/<1.18.4')
+  assert.equal(fromOsv({ package: { ecosystem: 'Go' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '0' }, { fixed: '0.17.0' }] }] }).toString(), 'vers:golang/<0.17.0')
 })

@@ -5,6 +5,8 @@ import { ALL, type Compare, type Interval, intersect, union } from './intervals.
 /** OSV ecosystem names (before any ':' suffix) and the VERS type of their versions. */
 export const OSV_ECOSYSTEMS: Readonly<Record<string, string>> = Object.freeze({
   npm: 'npm',
+  'crates.io': 'cargo',
+  Go: 'golang',
   PyPI: 'pypi',
   Maven: 'maven',
   NuGet: 'nuget',

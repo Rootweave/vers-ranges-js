@@ -3,7 +3,7 @@
 [VERS](https://www.packageurl.org/docs/vers/introduction) version range
 specifiers for JavaScript and TypeScript: parse, validate, normalize and
 test whether a version is inside a range, with the version ordering of npm,
-PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), RPM-based
+crates.io (cargo), Go modules (golang), PyPI, Maven, NuGet, Conan, OpenSSL, Debian and Ubuntu (deb), RPM-based
 distributions (rpm), Alpine (apk), Gentoo, Arch Linux (alpm), and the generic intdot, lexicographic and datetime types; and conversion of
 npm ranges (`^1.2.3 || >=2.0.0 <2.1.0`) and OSV vulnerability ranges to
 VERS.
@@ -32,10 +32,10 @@ orderings and the containment algorithm of the specification.
   canonical VERS with overlapping alternatives merged.
 - OSV `affected` entries (introduced/fixed/last_affected/limit events and
   versions lists) convert following the OSV schema's evaluation algorithm;
-  checked against a literal implementation of that algorithm on about 5,500
-  real OSV entries of npm, PyPI, Maven, NuGet, Alpine, Debian, Ubuntu, Red Hat,
-  Rocky, AlmaLinux, openSUSE and Mageia packages (2.5 million checks, no
-  differences) and on random entries. Some real entries carry malformed
+  checked against a literal implementation of that algorithm on about 5,900
+  real OSV entries of npm, crates.io, Go, PyPI, Maven, NuGet, Alpine, Debian,
+  Ubuntu, Red Hat, Rocky, AlmaLinux, openSUSE and Mageia packages (2.5 million
+  checks, no differences) and on random entries. Some real entries carry malformed
   versions (package-name prefixes, spaces, comma lists, mostly openEuler);
   they throw `VersError`.
 - Strict parsing as the specification requires (sorted, unique, valid
@@ -129,6 +129,8 @@ Only the types listed below are supported; a VERS of any other type throws
 | Type | Ordering | Verified against |
 |---|---|---|
 | `npm` | SemVer 2.0.0 precedence; strict SemVer syntax (no `v`, no leading zeros); numbers of any size | node-semver 7 (40,000 random versions), suite |
+| `cargo` | SemVer 2.0.0 precedence, as `npm` | as `npm` |
+| `golang` | SemVer 2.0.0 precedence with an optional leading `v` (`v1.2.3` = `1.2.3`; pseudo-versions and `+incompatible` are SemVer) | as `npm` |
 | `pypi` | PEP 440: epoch, release (trailing zeros ignored), pre, post, dev, local | packaging (30,000 random versions and pairs), suite |
 | `maven` | Maven's ComparableVersion as before Maven 3.9 (the variant univers and the suite use) | suite (977 cases) |
 | `nuget` | SemVer with an optional fourth revision, case-insensitive pre-release labels, `1.2` = `1.2.0` | suite |
@@ -244,6 +246,8 @@ below every interval, nothing but skipped GIT ranges) throws `VersError`.
 | OSV ecosystem | VERS type |
 |---|---|
 | `npm` | `npm` |
+| `crates.io` | `cargo` |
+| `Go` | `golang` |
 | `PyPI` | `pypi` |
 | `Maven`, `Maven:<repository>` | `maven` |
 | `NuGet` | `nuget` |
