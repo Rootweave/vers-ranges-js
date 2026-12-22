@@ -34,10 +34,11 @@ orderings and the containment algorithm of the specification.
   canonical VERS with overlapping alternatives merged.
 - OSV `affected` entries (introduced/fixed/last_affected/limit events and
   versions lists) convert following the OSV schema's evaluation algorithm;
-  checked against a literal implementation of that algorithm on about 7,400
+  checked against a literal implementation of that algorithm on about 9,000
   real OSV entries of npm, crates.io, Go, RubyGems, Hex, Packagist, PyPI,
-  Maven, NuGet, Alpine, Debian, Ubuntu, Red Hat, Rocky, AlmaLinux, openSUSE
-  and Mageia packages (3.3 million checks, no differences) and on random
+  Maven, NuGet, Alpine, Wolfi, Chainguard, MinimOS, Alpaquita, Debian, Ubuntu,
+  Red Hat, Rocky, AlmaLinux, openSUSE and Mageia packages (3.3 million checks,
+  no differences) and on random
   entries. Some real entries carry malformed
   versions (package-name prefixes, spaces, comma lists, mostly openEuler);
   they throw `VersError`.
@@ -164,7 +165,7 @@ A library scores 0 on test types it does not implement. Measured on
 
 | Library | Version | parse | validate | comparison | equality | containment | from_native |
 |---|---|---:|---:|---:|---:|---:|---:|
-| @rootweave/vers-ranges | 0.3.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 480/737 |
+| @rootweave/vers-ranges | 0.4.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 480/737 |
 | @csaf-rs/vers-rs | 0.3.0 | 17/19 | 0/20 | 0/1765 | 0/166 | 4/14 | 411/737 |
 | @windlass/vers-js | 0.1.3 | 14/19 | 16/20 | 0/1765 | 0/166 | 0/14 | 0/737 |
 
@@ -269,7 +270,7 @@ below every interval, nothing but skipped GIT ranges) throws `VersError`.
 | `Maven`, `Maven:<repository>` | `maven` |
 | `NuGet` | `nuget` |
 | `ConanCenter` | `conan` |
-| `Alpine:v<release>` | `apk` |
+| `Alpine:v<release>`, and `Wolfi`, `Chainguard`, `MinimOS`, `Alpaquita`, `BellSoft Hardened Containers`, `CleanStart` (whose versions osv.dev orders the same way) | `apk` |
 | `Debian`, `Debian:<release>`, `Ubuntu:<release>...` | `deb` |
 | `Red Hat:...`, `Rocky Linux`, `AlmaLinux`, `SUSE`, `openSUSE`, `Mageia`, `Azure Linux`, `openEuler` (with any `:<release>`) | `rpm` |
 

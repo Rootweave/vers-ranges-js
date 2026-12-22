@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 - 2026-12-22
+
+- `fromOsv`: the OSV ecosystems Wolfi, Chainguard, MinimOS, Alpaquita, BellSoft
+  Hardened Containers and CleanStart map to `apk`, as osv.dev orders their
+  versions like Alpine's (checked on 1,582 real OSV entries).
+
 ## 0.3.0 - 2026-12-22
 
 - `composer` (Packagist) version ordering: PHP's `version_compare` as osv.dev

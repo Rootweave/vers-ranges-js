@@ -15,6 +15,13 @@ export const OSV_ECOSYSTEMS: Readonly<Record<string, string>> = Object.freeze({
   NuGet: 'nuget',
   ConanCenter: 'conan',
   Alpine: 'apk',
+  // Distributions whose versions osv.dev orders like Alpine's (its APK ecosystem).
+  Wolfi: 'apk',
+  Chainguard: 'apk',
+  MinimOS: 'apk',
+  Alpaquita: 'apk',
+  'BellSoft Hardened Containers': 'apk',
+  CleanStart: 'apk',
   Debian: 'deb',
   Ubuntu: 'deb',
   'Red Hat': 'rpm',

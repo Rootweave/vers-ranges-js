@@ -412,3 +412,10 @@ test('hex: SemVer ordering and OSV Hex', () => {
   assert.equal(isValid('vers:hex/1.7'), false)
   assert.equal(fromOsv({ package: { ecosystem: 'Hex' }, ranges: [{ type: 'SEMVER', events: [{ introduced: '1.0.0' }, { fixed: '3.0.4' }] }] }).toString(), 'vers:hex/>=1.0.0|<3.0.4')
 })
+
+test('fromOsv: APK-family ecosystems map to apk', () => {
+  for (const ecosystem of ['Wolfi', 'Chainguard', 'MinimOS', 'Alpaquita', 'BellSoft Hardened Containers', 'CleanStart']) {
+    const vers = fromOsv({ package: { ecosystem }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '8.11.1-r0' }] }] })
+    assert.equal(vers.toString(), 'vers:apk/<8.11.1-r0', ecosystem)
+  }
+})
