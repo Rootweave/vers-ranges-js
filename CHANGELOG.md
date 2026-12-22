@@ -5,7 +5,9 @@
 - `composer` (Packagist) version ordering: PHP's `version_compare` as osv.dev
   applies it to Packagist versions; Composer's version syntax for validity.
   OSV `Packagist` entries map to it. Checked against PHP's own test
-  expectations, composer/semver's tests and osv.dev's ordering.
+  expectations, composer/semver's tests and osv.dev's ordering; reviewed
+  before release (linear-time parsing, `#` and tail handling as in PHP's C
+  code, PHP's trim).
 
 ## 0.2.0 - 2026-12-21
 

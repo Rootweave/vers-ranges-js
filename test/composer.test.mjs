@@ -58,3 +58,28 @@ test('composer type and OSV Packagist', () => {
   assert.equal(contains('vers:composer/>=5.4.0|<5.4.31', '5.4.30'), true)
   assert.equal(fromOsv({ package: { ecosystem: 'Packagist' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '6.4.12' }] }] }).toString(), 'vers:composer/<6.4.12')
 })
+
+// Regressions from the 0.3.0 review.
+test('no catastrophic backtracking or quadratic time', () => {
+  const start = performance.now()
+  assert.throws(() => normalizeComposer('1.0-beta' + '1'.repeat(40) + 'x'), VersError)
+  assert.equal(isValid('vers:composer/1.0-beta' + '1'.repeat(5000) + 'x'), false)
+  const long = '1.0+' + 'a1'.repeat(50000)
+  assert.equal(compareVersions('composer', long, long), 0)
+  assert.equal(phpVersionCompare('a1'.repeat(50000), 'a1'.repeat(50000)), 0)
+  assert.equal(phpVersionCompare('#.'.repeat(50000), '1'), -1)
+  assert.ok(performance.now() - start < 3000)
+})
+
+test('version_compare tail and # handling as in versioning.c', () => {
+  assert.equal(phpVersionCompare('1.0+1#.a', '1.0+1'), -1)
+  assert.equal(isValid('vers:composer/1.0+1#.a|1.0+1'), true)
+  assert.equal(phpVersionCompare('.', 'x'), -1)
+  assert.equal(phpVersionCompare('#1', '#a'), 0)
+})
+
+test('PHP trim, not Unicode trim', () => {
+  assert.throws(() => normalizeComposer(' 1.0'), VersError)
+  assert.throws(() => normalizeComposer('﻿2.0'), VersError)
+  assert.equal(normalizeComposer(' 1.0\t'), '1.0.0.0')
+})
