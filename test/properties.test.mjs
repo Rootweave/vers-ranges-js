@@ -15,6 +15,7 @@ const versionsFor = {
   gentoo: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', 'a', '_alpha1', '_p2', '-r1', '_rc')).map(([a, b, s]) => `${a}.${b}${s}`),
   apk: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', 'b', '_beta', '_pre1', '-r3')).map(([a, b, s]) => `${a + 1}.${b}${s}`),
   alpm: fc.tuple(fc.nat(3), fc.nat(5), fc.constantFrom('', '-1', '-2', 'a', '+x', '1:')).map(([a, b, s]) => s === '1:' ? `1:${a}.${b}` : `${a}.${b}${s}`),
+  composer: fc.tuple(fc.constantFrom('', 'v'), fc.nat(3), fc.nat(3), fc.constantFrom('', '.0', '.1'), fc.constantFrom('', '-dev', '-alpha1', '-beta2', '-RC1', '-p1', 'pl1')).map(([v, a, b, c, s]) => `${v}${a}.${b}${c}${s}`),
   cargo: fc.tuple(fc.nat(3), fc.nat(3), fc.nat(3), fc.constantFrom('', '-alpha.1', '-rc.1', '+build.5')).map(([a, b, c, s]) => `${a}.${b}.${c}${s}`),
   hex: fc.tuple(fc.nat(3), fc.nat(3), fc.nat(3), fc.constantFrom('', '-rc.0', '-dev', '+build')).map(([a, b, c, s]) => `${a}.${b}.${c}${s}`),
   golang: fc.tuple(fc.constantFrom('', 'v'), fc.nat(3), fc.nat(3), fc.constantFrom('', '-0.20210101000000-abcdef123456', '+incompatible', '-rc.1')).map(([v, a, b, s]) => `${v}${a}.${b}.0${s}`),

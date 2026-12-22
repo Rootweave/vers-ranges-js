@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 - 2026-12-22
+
+- `composer` (Packagist) version ordering: PHP's `version_compare` as osv.dev
+  applies it to Packagist versions; Composer's version syntax for validity.
+  OSV `Packagist` entries map to it. Checked against PHP's own test
+  expectations, composer/semver's tests and osv.dev's ordering.
+
 ## 0.2.0 - 2026-12-21
 
 - `gem` (RubyGems) version ordering as RubyGems 3.5 and later compare versions;

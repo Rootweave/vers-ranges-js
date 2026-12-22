@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Vers, VersError, compareVersions, contains, fromNative, fromOsv, getScheme, isValid, nativeTypes, normalize, osvEcosystems, parse, supportedTypes } from '../dist/index.js'
 
 test('supported types', () => {
-  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'conan', 'datetime', 'deb', 'gem', 'gentoo', 'golang', 'hex', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
+  assert.deepEqual(supportedTypes(), ['alpm', 'apk', 'cargo', 'composer', 'conan', 'datetime', 'deb', 'gem', 'gentoo', 'golang', 'hex', 'intdot', 'lexicographic', 'maven', 'npm', 'nuget', 'openssl', 'pypi', 'rpm'])
   assert.equal(getScheme('nope'), undefined)
   assert.equal(getScheme('npm').name, 'npm')
 })
@@ -298,7 +298,7 @@ test('fromOsv: events, versions, limits and ecosystems', () => {
 
 test('fromOsv: invalid entries', () => {
   const bad = [
-    [{ package: { ecosystem: 'Packagist' }, versions: ['1.0.0'] }, /no VERS type/],
+    [{ package: { ecosystem: 'Pub' }, versions: ['1.0.0'] }, /no VERS type/],
     [{ versions: ['1.0.0'] }, /no package.ecosystem/],
     [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'GIT', events: [{ introduced: '0' }, { fixed: 'abc' }] }] }, /GIT range/],
     [{ package: { ecosystem: 'npm' }, ranges: [{ type: 'SEMVER', events: [{ fixed: '1.0.0' }] }] }, /introduced/],

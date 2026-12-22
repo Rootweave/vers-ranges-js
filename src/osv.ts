@@ -9,6 +9,7 @@ export const OSV_ECOSYSTEMS: Readonly<Record<string, string>> = Object.freeze({
   Go: 'golang',
   RubyGems: 'gem',
   Hex: 'hex',
+  Packagist: 'composer',
   PyPI: 'pypi',
   Maven: 'maven',
   NuGet: 'nuget',

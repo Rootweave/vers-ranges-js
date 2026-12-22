@@ -9,6 +9,7 @@
 
 import { VersError } from './errors.js'
 import { alpm } from './schemes/alpm.js'
+import { composer } from './schemes/composer.js'
 import { conan } from './schemes/conan.js'
 import { deb } from './schemes/debian.js'
 import { gem } from './schemes/gem.js'
@@ -39,7 +40,7 @@ export interface Constraint {
 }
 
 const SCHEMES = new Map<string, VersionScheme>()
-for (const scheme of [npm, cargo, golang, hex, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, gem, intdot, lexicographic, datetime]) {
+for (const scheme of [npm, cargo, golang, hex, pypi, maven, nuget, openssl, conan, apk, gentoo, alpm, deb, rpm, gem, composer, intdot, lexicographic, datetime]) {
   SCHEMES.set(scheme.name, Object.freeze(scheme))
 }
 
