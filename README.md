@@ -164,7 +164,7 @@ A library scores 0 on test types it does not implement. Measured on
 
 | Library | Version | parse | validate | comparison | equality | containment | from_native |
 |---|---|---:|---:|---:|---:|---:|---:|
-| @rootweave/vers-ranges | 0.2.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 480/737 |
+| @rootweave/vers-ranges | 0.3.0 | 18/19 | 17/20 | 1765/1765 | 166/166 | 14/14 | 480/737 |
 | @csaf-rs/vers-rs | 0.3.0 | 17/19 | 0/20 | 0/1765 | 0/166 | 4/14 | 411/737 |
 | @windlass/vers-js | 0.1.3 | 14/19 | 16/20 | 0/1765 | 0/166 | 0/14 | 0/737 |
 
