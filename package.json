@@ -1,6 +1,6 @@
 {
   "name": "@rootweave/vers-ranges",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "VERS version range specifiers (package-url/vers-spec): parse, validate and test containment, with npm, PyPI, Maven and other version orderings",
   "keywords": [
     "vers",

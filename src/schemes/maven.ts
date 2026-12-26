@@ -9,7 +9,7 @@ type Item = bigint | string | Item[]
 const MAX_DEPTH = 500
 
 const QUALIFIERS = ['alpha', 'beta', 'milestone', 'rc', 'snapshot', '', 'sp']
-const ALIASES: Record<string, string> = { ga: '', final: '', cr: 'rc' }
+const ALIASES: Record<string, string> = { ga: '', final: '', release: '', cr: 'rc' }
 
 function isFalsy (item: Item): boolean {
   return item === 0n || item === '' || (Array.isArray(item) && item.length === 0)

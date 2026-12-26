@@ -96,6 +96,10 @@ test('compareVersions', () => {
   assert.equal(compareVersions('pypi', '1.0a1', '1.0'), -1)
   assert.equal(compareVersions('npm', '1.0.0-rc.1', '1.0.0'), -1)
   assert.equal(compareVersions('maven', '1.0-SNAPSHOT', '1.0'), -1)
+  // Maven 3.9 and osv-scalibr: "release" is an alias of the empty qualifier, like "ga" and "final".
+  assert.equal(compareVersions('maven', '5.2.0.RELEASE', '5.2.0'), 0)
+  assert.equal(compareVersions('maven', '4.2.11.RELEASE', '4.2.11.Final'), 0)
+  assert.equal(compareVersions('maven', '3.1.5.RELEASE', '3.1.6'), -1)
   assert.throws(() => compareVersions('nope', '1', '2'), VersError)
   assert.throws(() => compareVersions('npm', '1.0', '1.0.0'), VersError)
 })

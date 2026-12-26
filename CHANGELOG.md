@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 - 2026-12-26
+
+- Maven: the qualifier `release` is an alias of the release version, like
+  `ga` and `final` (`5.2.0.RELEASE` equals `5.2.0`), as in Maven 3.9's
+  ComparableVersion and osv-scanner.
+
 ## 0.4.0 - 2026-12-22
 
 - `fromOsv`: the OSV ecosystems Wolfi, Chainguard, MinimOS, Alpaquita, BellSoft
